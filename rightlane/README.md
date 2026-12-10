@@ -13,7 +13,7 @@ with as few conflicts as possible.
 | Logo and icons | `rightlane/icons/`, source in `rightlane/logo-src/` | No |
 | App name in menus, interface text, permission prompts and the in-app logo tile | `rightlane/scripts/apply-branding.sh`, run by the release build on its own checkout only | No (edits are never committed) |
 | Release builds | `.github/workflows/rightlane-release.yml` | No |
-| Weekly upstream sync | `.github/workflows/rightlane-sync-upstream.yml` | No |
+| Weekly upstream sync | `.github/workflows/rightlane-sync-upstream.yml`, last synced commit in `rightlane/UPSTREAM` | No |
 | Code changes for features | Small, focused commits; list each one below | Yes, kept to a minimum |
 
 Rules of thumb:
@@ -21,22 +21,32 @@ Rules of thumb:
 1. Prefer adding a file over editing an upstream file.
 2. When an upstream file must change, keep the edit small and add it to the list below.
 3. Never reformat or reorder upstream code.
-4. Merge upstream with a merge commit, never a rebase or squash.
+4. Keep edits to upstream files small, because each sync applies upstream's diff on top of them.
 
 ### Upstream files we edit
 
 None yet.
 
-## Remotes and syncing
+## Syncing with Zephium
+
+This repo started from a one-commit snapshot of Zephium and uses SHA-256 git
+object IDs, so it shares no history with Zephium and `git merge upstream/main`
+does not work. Instead, `rightlane/UPSTREAM` records the Zephium commit we
+last synced, and new upstream work arrives as a diff from that commit.
+
+The **Right Lane upstream sync** workflow does this every Monday (or on demand
+from the Actions tab). It opens a pull request named "Sync with Zephium
+upstream". If a hunk clashes with one of our edits, it is left as a `.rej` file
+in the PR. Fix those by hand, delete the `.rej` files, then merge.
+
+To sync by hand:
 
 ```
-git remote add upstream https://github.com/zephium-browser/zephium.git
-git fetch upstream
-git checkout main && git merge upstream/main
+git clone https://github.com/zephium-browser/zephium.git /tmp/zephium
+base="$(cat rightlane/UPSTREAM)"
+git -C /tmp/zephium diff --binary "$base" origin/main | git apply --reject
+git -C /tmp/zephium rev-parse origin/main > rightlane/UPSTREAM
 ```
-
-The **Right Lane upstream sync** workflow does this every Monday and opens a
-pull request named "Sync with Zephium upstream". Merge it with a merge commit.
 
 For the workflow to push upstream's own workflow changes, add a `SYNC_TOKEN`
 repo secret: a fine-grained personal access token scoped to this repo with
