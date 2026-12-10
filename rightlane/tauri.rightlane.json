@@ -1,0 +1,45 @@
+{
+  "productName": "Right Lane",
+  "identifier": "app.rightlane",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "Right Lane",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 680,
+        "minHeight": 480,
+        "hiddenTitle": true,
+        "titleBarStyle": "Overlay",
+        "transparent": true,
+        "trafficLightPosition": {
+          "x": 7,
+          "y": 22
+        },
+        "url": "browser.html"
+      }
+    ]
+  },
+  "bundle": {
+    "publisher": "Right Lane",
+    "copyright": "Right Lane is built on Zephium. Copyright © 2026 Zephium and contributors.",
+    "homepage": "https://github.com/rangrik/rightlane",
+    "createUpdaterArtifacts": false,
+    "icon": [
+      "../rightlane/icons/32x32.png",
+      "../rightlane/icons/128x128.png",
+      "../rightlane/icons/128x128@2x.png",
+      "../rightlane/icons/icon.icns",
+      "../rightlane/icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/rangrik/rightlane/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}

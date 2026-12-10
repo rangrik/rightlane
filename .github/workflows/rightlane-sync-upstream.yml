@@ -1,0 +1,78 @@
+# Right Lane upstream sync: once a week, bring Zephium's main branch into a
+# pull request against our main, so new fixes and features arrive for review.
+#
+# The pull request merges (never rebases) so our history stays intact and each
+# sync is one reviewable merge. Conflicts show up in the PR, not on main.
+#
+# Upstream often edits its own workflow files, and the default GITHUB_TOKEN may
+# not push those. Add a SYNC_TOKEN secret (a fine-grained token on this repo
+# with Contents, Pull requests and Workflows set to read and write) and the
+# sync uses it instead. See rightlane/README.md.
+name: Right Lane upstream sync
+
+on:
+  schedule:
+    - cron: "17 14 * * 1" # Mondays, 6:17 AM Pacific
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: rightlane-sync-upstream
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      UPSTREAM: https://github.com/zephium-browser/zephium.git
+      BRANCH: sync/upstream
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+
+      - name: Fetch upstream
+        run: git fetch --no-tags "${UPSTREAM}" main:refs/remotes/upstream/main
+
+      - name: Check for new upstream commits
+        id: check
+        run: |
+          set -euo pipefail
+          count="$(git rev-list --count HEAD..upstream/main)"
+          echo "count=${count}" >> "${GITHUB_OUTPUT}"
+          echo "Upstream has ${count} commit(s) that main does not."
+
+      - name: Push the upstream snapshot
+        if: steps.check.outputs.count != '0'
+        run: git push --force origin "refs/remotes/upstream/main:refs/heads/${BRANCH}"
+
+      - name: Open or update the pull request
+        if: steps.check.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+          COUNT: ${{ steps.check.outputs.count }}
+        run: |
+          set -euo pipefail
+          existing="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?head=${GITHUB_REPOSITORY_OWNER}:${BRANCH}&state=open" --jq '.[0].number // empty')"
+          body="Brings in ${COUNT} new commit(s) from Zephium main.
+
+          Merge with a **merge commit** (not squash or rebase) so the next sync only shows new upstream work.
+          If GitHub reports conflicts, resolve them locally:
+
+          \`\`\`
+          git fetch upstream && git checkout main && git merge upstream/main
+          \`\`\`"
+          if [[ -n "${existing}" ]]; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/pulls/${existing}" -f body="${body}" > /dev/null
+            echo "Updated pull request #${existing}."
+          else
+            gh api "repos/${GITHUB_REPOSITORY}/pulls" \
+              -f title="Sync with Zephium upstream" \
+              -f head="${BRANCH}" -f base=main -f body="${body}" --jq .html_url
+          fi
