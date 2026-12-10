@@ -14,6 +14,7 @@ with as few conflicts as possible.
 | App name in menus, interface text, permission prompts and the in-app logo tile | `rightlane/scripts/apply-branding.sh`, run by the release build on its own checkout only | No (edits are never committed) |
 | Release builds | `.github/workflows/rightlane-release.yml` | No |
 | Weekly upstream sync | `.github/workflows/rightlane-sync-upstream.yml`, last synced commit in `rightlane/UPSTREAM` | No |
+| Safety-net features and their clickable prototype | `frame/src/domain/rightlane/`, `frame/src/features/rightlane/`, `frame/src/app/rightlane-prototype/`; see [prototype.md](prototype.md) | No (new files only) |
 | Code changes for features | Small, focused commits; list each one below | Yes, kept to a minimum |
 
 Rules of thumb:
