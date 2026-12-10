@@ -1,0 +1,99 @@
+# Right Lane
+
+Right Lane is a personal build of [Zephium](https://github.com/zephium-browser/zephium),
+an open-source browser under the MPL-2.0 license. This folder holds everything
+that makes Right Lane different, so upstream fixes and features can be merged
+with as few conflicts as possible.
+
+## Where our changes live
+
+| What | Where | Touches upstream files? |
+| --- | --- | --- |
+| Name, bundle ID, window title, updater endpoint | `rightlane/tauri.rightlane.json`, merged over `desktop/tauri.conf.json` at build time | No |
+| Logo and icons | `rightlane/icons/`, source in `rightlane/logo-src/` | No |
+| App name in menus, interface text, permission prompts and the in-app logo tile | `rightlane/scripts/apply-branding.sh`, run by the release build on its own checkout only | No (edits are never committed) |
+| Release builds | `.github/workflows/rightlane-release.yml` | No |
+| Weekly upstream sync | `.github/workflows/rightlane-sync-upstream.yml`, last synced commit in `rightlane/UPSTREAM` | No |
+| Code changes for features | Small, focused commits; list each one below | Yes, kept to a minimum |
+
+Rules of thumb:
+
+1. Prefer adding a file over editing an upstream file.
+2. When an upstream file must change, keep the edit small and add it to the list below.
+3. Never reformat or reorder upstream code.
+4. Keep edits to upstream files small, because each sync applies upstream's diff on top of them.
+
+### Upstream files we edit
+
+None yet.
+
+## Syncing with Zephium
+
+This repo started from a one-commit snapshot of Zephium and uses SHA-256 git
+object IDs, so it shares no history with Zephium and `git merge upstream/main`
+does not work. Instead, `rightlane/UPSTREAM` records the Zephium commit we
+last synced, and new upstream work arrives as a diff from that commit.
+
+The **Right Lane upstream sync** workflow does this every Monday (or on demand
+from the Actions tab). It opens a pull request named "Sync with Zephium
+upstream". If a hunk clashes with one of our edits, it is left as a `.rej` file
+in the PR. Fix those by hand, delete the `.rej` files, then merge.
+
+To sync by hand:
+
+```
+git clone https://github.com/zephium-browser/zephium.git /tmp/zephium
+base="$(cat rightlane/UPSTREAM)"
+git -C /tmp/zephium diff --binary "$base" origin/main | git apply --reject
+git -C /tmp/zephium rev-parse origin/main > rightlane/UPSTREAM
+```
+
+For the workflow to push upstream's own workflow changes, add a `SYNC_TOKEN`
+repo secret: a fine-grained personal access token scoped to this repo with
+Contents, Pull requests and Workflows set to read and write. Also turn on
+Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+
+## Building a release
+
+Actions > **Right Lane release** > Run workflow. When it finishes, the DMG is on
+the [Releases page](https://github.com/rangrik/rightlane/releases/latest).
+Pushing a tag that starts with `rl-` does the same.
+
+The app version follows Zephium's version. Release tags look like
+`rl-1.0.5-12`, where the last number is the build.
+
+## Apple signing secrets
+
+Add these under Settings > Secrets and variables > Actions. Without them,
+builds are ad-hoc signed and need a one-time allow on first launch.
+
+| Secret | What it is |
+| --- | --- |
+| `APPLE_CERTIFICATE` | Your **Developer ID Application** certificate exported from Keychain as .p12, then base64: `base64 -i cert.p12 \| pbcopy` |
+| `APPLE_CERTIFICATE_PASSWORD` | The password you set when exporting the .p12 |
+| `APPLE_SIGNING_IDENTITY` | The certificate's full name, for example `Developer ID Application: Your Name (TEAMID1234)` |
+| `APPLE_TEAM_ID` | Your 10-character team ID |
+| `APPLE_API_ISSUER` | App Store Connect API issuer ID (Users and Access > Integrations > App Store Connect API) |
+| `APPLE_API_KEY` | The API key's key ID |
+| `APPLE_API_KEY_CONTENT` | The full text of the downloaded `AuthKey_XXXX.p8` file |
+
+## Data and identity
+
+Right Lane uses the bundle ID `app.rightlane`, so it keeps its own profile and
+can sit next to Zephium on the same Mac. Zephium's built-in updater only runs
+for the `app.zephium` bundle ID, so Right Lane never updates itself into Zephium.
+
+## Building on your Mac
+
+```
+rightlane/scripts/apply-branding.sh
+cd desktop && pnpm tauri build --bundles app --config "$(jq -c . ../rightlane/tauri.rightlane.json)"
+cd .. && git checkout -- frame desktop   # drop the branding edits again
+```
+
+## Logo
+
+The icon is "Current": a glowing bead riding one gold line through teal
+ripples, so the noise flows around you while you stay on your path. The SVG
+source and its generator are in `rightlane/logo-src/`. To change the icon,
+edit the SVG, re-render the files in `rightlane/icons/`, and commit both.

@@ -1,0 +1,120 @@
+# Right Lane upstream sync: once a week, bring Zephium's new commits into a
+# pull request against our main, so fixes and features arrive for review.
+#
+# Right Lane does not share git history with Zephium (this repo started from a
+# snapshot and uses SHA-256 object IDs), so a plain `git merge` is impossible.
+# Instead this workflow diffs Zephium between the commit we last synced
+# (recorded in rightlane/UPSTREAM) and Zephium's newest main, and applies that
+# diff on a branch. Hunks that clash with our own edits are left as *.rej files
+# in the pull request for manual resolution.
+#
+# Upstream often edits its own workflow files, and the default GITHUB_TOKEN
+# cannot push those. Add a SYNC_TOKEN secret (a fine-grained token on this repo
+# with Contents, Pull requests and Workflows set to read and write) and the
+# sync uses it instead. See rightlane/README.md.
+name: Right Lane upstream sync
+
+on:
+  schedule:
+    - cron: "17 14 * * 1" # Mondays, 6:17 AM Pacific
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: rightlane-sync-upstream
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      UPSTREAM: https://github.com/zephium-browser/zephium.git
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+
+      - name: Fetch upstream
+        id: upstream
+        run: |
+          set -euo pipefail
+          base="$(tr -d '[:space:]' < rightlane/UPSTREAM)"
+          git clone --quiet --filter=blob:none --no-checkout "${UPSTREAM}" "${RUNNER_TEMP}/upstream"
+          head="$(git -C "${RUNNER_TEMP}/upstream" rev-parse origin/main)"
+          count="$(git -C "${RUNNER_TEMP}/upstream" rev-list --count "${base}..${head}")"
+          {
+            echo "base=${base}"
+            echo "head=${head}"
+            echo "count=${count}"
+          } >> "${GITHUB_OUTPUT}"
+          echo "Zephium has ${count} new commit(s) since ${base::12}."
+
+      - name: Apply the upstream changes on a branch
+        id: apply
+        if: steps.upstream.outputs.count != '0'
+        env:
+          BASE: ${{ steps.upstream.outputs.base }}
+          HEAD_SHA: ${{ steps.upstream.outputs.head }}
+          COUNT: ${{ steps.upstream.outputs.count }}
+        run: |
+          set -euo pipefail
+          up="${RUNNER_TEMP}/upstream"
+          branch="sync/upstream-${HEAD_SHA::12}"
+          echo "branch=${branch}" >> "${GITHUB_OUTPUT}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "${branch}"
+
+          git -C "${up}" diff --binary "${BASE}" "${HEAD_SHA}" > "${RUNNER_TEMP}/upstream.patch"
+          if git apply --check "${RUNNER_TEMP}/upstream.patch" 2>/dev/null; then
+            git apply --whitespace=nowarn "${RUNNER_TEMP}/upstream.patch"
+            echo "conflicts=false" >> "${GITHUB_OUTPUT}"
+          else
+            git apply --reject --whitespace=nowarn "${RUNNER_TEMP}/upstream.patch" || true
+            echo "conflicts=true" >> "${GITHUB_OUTPUT}"
+          fi
+          printf '%s\n' "${HEAD_SHA}" > rightlane/UPSTREAM
+
+          git -C "${up}" log --format='- %h %s' "${BASE}..${HEAD_SHA}" > "${RUNNER_TEMP}/log.md"
+          git add -A
+          git commit --quiet -F - <<MSG
+          Sync with Zephium ${BASE::12}..${HEAD_SHA::12}
+
+          Applies ${COUNT} upstream commit(s) from ${UPSTREAM}.
+          MSG
+          git push --force origin "${branch}"
+
+      - name: Open the pull request
+        if: steps.upstream.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+          COUNT: ${{ steps.upstream.outputs.count }}
+          BRANCH: ${{ steps.apply.outputs.branch }}
+          CONFLICTS: ${{ steps.apply.outputs.conflicts }}
+        run: |
+          set -euo pipefail
+          title="Sync with Zephium upstream (${COUNT} commits)"
+          note="Applied cleanly."
+          if [[ "${CONFLICTS}" == true ]]; then
+            title="${title}, needs conflict fixes"
+            note="Some hunks clashed with Right Lane edits. Each is in a \`.rej\` file next to its target. Apply them by hand, delete the \`.rej\` files, then merge."
+          fi
+          {
+            echo "Brings in ${COUNT} new commit(s) from Zephium main."
+            echo
+            echo "${note}"
+            echo
+            echo "<details><summary>Upstream commits</summary>"
+            echo
+            cat "${RUNNER_TEMP}/log.md"
+            echo
+            echo "</details>"
+          } > "${RUNNER_TEMP}/body.md"
+          gh api "repos/${GITHUB_REPOSITORY}/pulls" \
+            -f title="${title}" -f head="${BRANCH}" -f base=main \
+            -F body=@"${RUNNER_TEMP}/body.md" --jq .html_url
