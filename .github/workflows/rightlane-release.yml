@@ -154,6 +154,14 @@ jobs:
           mkdir dist
           cp "${DMG}" "dist/RightLane-${{ steps.version.outputs.tag }}-macOS-arm64.dmg"
 
+      # Keep the DMG as a run artifact too, so a publish failure never loses a build.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: right-lane-macos
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -178,4 +186,4 @@ jobs:
             --target "${GITHUB_SHA}" \
             --title "Right Lane ${TAG#rl-}" \
             --notes "${notes}" \
-            "${extra[@]}"
+            ${extra[@]+"${extra[@]}"}
