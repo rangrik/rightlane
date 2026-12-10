@@ -160,7 +160,7 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
           BASE: ${{ steps.version.outputs.base }}
           MODE: ${{ steps.signing.outputs.mode }}
-          PRERELEASE: ${{ inputs.prerelease && '--prerelease' || '' }}
+          PRERELEASE: ${{ inputs.prerelease && 'true' || 'false' }}
         run: |
           set -euo pipefail
           if [[ "${MODE}" == adhoc ]]; then
@@ -171,9 +171,11 @@ jobs:
           notes="Right Lane, built on Zephium ${BASE}, from commit ${GITHUB_SHA::12}.
 
           ${install_note}"
+          extra=()
+          [[ "${PRERELEASE}" == true ]] && extra+=(--prerelease)
           gh release create "${TAG}" dist/* \
             --repo "${GITHUB_REPOSITORY}" \
             --target "${GITHUB_SHA}" \
             --title "Right Lane ${TAG#rl-}" \
             --notes "${notes}" \
-            ${PRERELEASE}
+            "${extra[@]}"
