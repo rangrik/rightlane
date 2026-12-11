@@ -62,7 +62,8 @@ test("activating either Essentials list clears the sidebar selection before nati
   });
   const screen = await render(Shell);
   const selected = () => screen.container.querySelectorAll('[data-multi-selected="true"]');
-  for (const layout of ["dock-row", "dock-stack"]) {
+  // Right Lane: one Essentials grid at the top of the column (no dock row).
+  for (const layout of ["dock-stack"]) {
     screen.container
       .querySelector<HTMLButtonElement>('[data-zephium-tab-id="b"] .tab-open')!
       .dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
