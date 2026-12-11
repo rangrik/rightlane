@@ -20,6 +20,7 @@
   import { formName, type Box } from "../lib/formation";
   import { keptSites } from "../lib/kept";
   import type { Mind } from "../lib/minds";
+  import { findPlans, leadPlan, type PlanModel } from "../lib/plans";
   import Window from "./Window.svelte";
   import Import from "./steps/Import.svelte";
   import Essentials from "./steps/Essentials.svelte";
@@ -64,6 +65,7 @@
   let mind = $state<Mind | null>(null);
   let server = $state.raw<WorkLocalServerV1 | null>(null);
   let discovering = $state(true);
+  let plans = $state.raw<PlanModel[]>([]);
   let waitingForLocal = $derived(step === "ai" && mind === "local" && discovering);
 
   let kept = $derived(keptSites(tabs.sidebarNodes(), tabs.tabs(), SITE_URLS));
@@ -155,6 +157,13 @@
         say(m.onb_local_model_failed());
         return;
       }
+    }
+    // Right Lane: Work leads with the plan's model. If the apps are not ready
+    // yet, Work still falls back to them once they are.
+    if (mind === "plan" && profile) {
+      const found = plans.length ? plans : await findPlans(profile, { tries: 1 });
+      const lead = leadPlan(found);
+      if (lead) await commands.workChooseModel(profile, "lead", lead.id).catch(() => null);
     }
     // The scene ends on the new tab, so the browser opens on one: a tab left
     // on a page from before is set aside for a new one.
@@ -297,7 +306,14 @@
         {:else if step === "launcher"}
           <Launcher />
         {:else if step === "ai"}
-          <Models bind:mind bind:server bind:discovering onsubmit={advance} />
+          <Models
+            bind:mind
+            bind:server
+            bind:discovering
+            bind:plans
+            profile={tabs.profile()?.id ?? null}
+            onsubmit={advance}
+          />
           {#if discovering}
             <p id="local-discovery-status" class="discovery" role="status">
               {m.onb_ai_discovering()}
