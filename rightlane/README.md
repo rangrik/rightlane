@@ -16,6 +16,7 @@ with as few conflicts as possible.
 | Release builds | `.github/workflows/rightlane-release.yml` | No |
 | Weekly upstream sync | `.github/workflows/rightlane-sync-upstream.yml`, last synced commit in `rightlane/UPSTREAM` | No |
 | Work on your Claude and ChatGPT plans | `crates/rightlane-bridge/` and `desktop/src/rightlane.rs` | Three lines, listed below |
+| Arc-style sidebar (Essentials on top, spaces at the foot) | `RightLaneEssentials.svelte`, `RightLaneSpaceStrip.svelte` | Two files, listed below |
 | Code changes for features | Small, focused commits; list each one below | Yes, kept to a minimum |
 
 Rules of thumb:
@@ -48,6 +49,21 @@ To bring sign-in back, set `RIGHTLANE_NO_ACCOUNT` to `false` and revert the othe
 | `desktop/src/lib.rs` | `mod rightlane;` and `rightlane::install();` after `work_models::install(app);` |
 | `desktop/Cargo.toml` | Adds the `rightlane-bridge` dependency |
 | `Cargo.lock` | The `rightlane-bridge` entry. If a sync clashes here, run `cargo update -p rightlane-bridge` |
+
+**Arc-style sidebar.** Kept sites (Essentials) sit at the top of the full-width
+column, under the address field, and the spaces are a row of marks at its foot
+beside the profile button, with a "+" for a new space. Right-click the current
+space to edit it. The compact rail, Work and private windows keep Zephium's layout.
+Our own files: `frame/src/app/browser/RightLaneEssentials.svelte` and
+`frame/src/features/tabs/components/RightLaneSpaceStrip.svelte` (with its test in
+`frame/src/features/tabs/tests/`).
+
+| File | Change |
+| --- | --- |
+| `frame/src/app/browser/Shell.svelte` | Two imports, the `arcSidebar` flag, `RightLaneEssentials` above `SidebarBody`, and an `{:else if arcSidebar}` dock that holds the space strip. Upstream's own dock is left untouched below it |
+| `frame/src/features/tabs/index.ts` | Exports `RightLaneSpaceStrip` |
+
+To go back to Zephium's layout, set `arcSidebar` to `false` in `Shell.svelte`.
 
 ## Work on your Claude and ChatGPT plans
 

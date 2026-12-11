@@ -32,6 +32,8 @@
   import { TabRail } from "$features/tabs";
   import { loadNavigationError, loadTabCapacityState } from "$features/tabs";
   import { selectionGlide } from "$features/tabs";
+  import { RightLaneSpaceStrip } from "$features/tabs";
+  import RightLaneEssentials from "./RightLaneEssentials.svelte";
   import * as tabDrag from "$session/tab-drag.svelte";
   import { requestTab } from "$session/work-tab.svelte";
   import { expanded as sidebarWidth, expandBriefly } from "$session/sidebar-mode.svelte";
@@ -302,6 +304,8 @@
     });
   });
   let tree = $derived(sidebarTree(tabs.sidebarNodes(), tabs.tabs()));
+  /** Right Lane: kept sites at the top of the column and spaces at its foot, as in Arc. */
+  const arcSidebar = true;
   let keptBeside = $derived(tree.favorites.slice(0, beside));
   let keptAbove = $derived(tree.favorites.slice(beside));
   // The rail shows one flat list. Folders and split grouping are shapes that
@@ -522,6 +526,11 @@
                   >{m.action_cancel()}</Button
                 >
               </div>{/if}
+            {#if arcSidebar && !incognito}<RightLaneEssentials
+                entries={tree.favorites}
+                {splitting}
+                onSelect={selectEssential}
+              />{/if}
             <SidebarBody
               bind:this={sidebarBody}
               pinned={tree.pinned}
@@ -563,7 +572,9 @@
         </Dock>{:else if incognito}
         <!-- A private window keeps nothing, so it has no tools or kept sites;
              its foot names the scope and closes it. -->
-        <PrivateBar />{:else}<Dock>
+        <PrivateBar />{:else if arcSidebar}<Dock
+          >{#snippet sites()}<RightLaneSpaceStrip />{/snippet}</Dock
+        >{:else}<Dock>
           {#snippet above()}
             <div
               class="dock-sites"
