@@ -159,6 +159,13 @@ and only shortcuts in the menu bar outrank an extension's.
 | `frame/messages/en.json` | `tool_comments*` and `comments_*` strings, appended at the end |
 | `frame/src/features/dock/tests/ToolShelf.component.test.ts`, `frame/src/app/browser/tests/SidebarLook.component.test.ts` | Expect Comments on the shelf |
 
+**In-app updates.** Upstream turns the updater on only for the `app.zephium`
+bundle ID; everything else says "Updates are off in development builds".
+
+| File | Change |
+| --- | --- |
+| `desktop/src/updates.rs` | `supported_identity` also accepts `app.rightlane`, and its test says so |
+
 ## Comments on page text
 
 Select text on a web page and press ⇧⌘A (or open Comments from the tool shelf).
@@ -276,8 +283,32 @@ Actions > **Right Lane release** > Run workflow. When it finishes, the DMG is on
 the [Releases page](https://github.com/rangrik/rightlane/releases/latest).
 Pushing a tag that starts with `rl-` does the same.
 
-The app version follows Zephium's version. Release tags look like
-`rl-1.0.5-12`, where the last number is the build.
+The app version is Zephium's version plus the build number, for example
+`1.0.5-rl.12`, so every build is newer than the one before and the installed
+app offers it under Settings > About. Release tags look like `rl-1.0.5-12`.
+Pre-releases are skipped by the in-app updater, which only reads the latest
+full release.
+
+## In-app updates
+
+Each release also publishes `RightLane-macOS-arm64.app.tar.gz`, its `.sig` and
+`latest.json`. The app checks
+`https://github.com/rangrik/rightlane/releases/latest/download/latest.json`,
+downloads a newer build in the background, checks its signature against the
+`plugins.updater.pubkey` in `rightlane/tauri.rightlane.json`, and installs it
+when you relaunch or quit.
+
+The signing key is Right Lane's own, not Zephium's. It lives in two secrets:
+
+| Secret | What it is |
+| --- | --- |
+| `TAURI_SIGNING_PRIVATE_KEY` | The private key from `pnpm tauri signer generate` (the whole file's text) |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Its password |
+
+Keep a copy of the private key and password outside GitHub. If they are lost,
+generate a new pair, put the new public key in `rightlane/tauri.rightlane.json`,
+and install the next build from its DMG by hand once; installed apps only
+accept updates signed with the key they were built with.
 
 ## Apple signing secrets
 

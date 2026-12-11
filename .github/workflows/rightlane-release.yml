@@ -7,6 +7,10 @@
 # early if any Apple secret listed in rightlane/README.md is missing, so an
 # unsigned DMG is never published.
 #
+# Each release also carries a signed update package and latest.json, which the
+# installed app checks to offer the update itself. Builds are versioned
+# <zephium version>-rl.<run number>, so every build is newer than the last.
+#
 # This file is ours alone, so upstream merges never touch it.
 name: Right Lane release
 
@@ -62,9 +66,10 @@ jobs:
           else
             tag="rl-${base}-${GITHUB_RUN_NUMBER}"
           fi
-          echo "base=${base}" >> "${GITHUB_OUTPUT}"
-          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
-          echo "Building Right Lane ${tag} (Zephium ${base})"
+          # The updater installs a release only when its version is higher.
+          version="${base}-rl.${GITHUB_RUN_NUMBER}"
+          { echo "base=${base}"; echo "tag=${tag}"; echo "version=${version}"; } >> "${GITHUB_OUTPUT}"
+          echo "Building Right Lane ${tag}, version ${version} (Zephium ${base})"
 
       - name: Require Apple signing secrets
         env:
@@ -75,14 +80,23 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_CONTENT }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           missing=()
           for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY \
-            APPLE_TEAM_ID APPLE_API_ISSUER APPLE_API_KEY APPLE_API_KEY_CONTENT; do
+            APPLE_TEAM_ID APPLE_API_ISSUER APPLE_API_KEY APPLE_API_KEY_CONTENT \
+            TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD; do
             [[ -n "${!name}" ]] || missing+=("${name}")
           done
           if (( ${#missing[@]} )); then
-            echo "::error title=Missing Apple secrets::Set ${missing[*]} before releasing. Right Lane only ships signed, notarized builds."
+            echo "::error title=Missing signing secrets::Set ${missing[*]} before releasing. Right Lane only ships signed, notarized builds with signed updates."
+            exit 1
+          fi
+          ours="$(jq -r '.plugins.updater.pubkey // empty' rightlane/tauri.rightlane.json)"
+          theirs="$(jq -r '.plugins.updater.pubkey // empty' desktop/tauri.conf.json)"
+          if [[ -z "${ours}" || "${ours}" == "${theirs}" ]]; then
+            echo "::error title=Missing updater key::rightlane/tauri.rightlane.json needs Right Lane's own plugins.updater.pubkey (see rightlane/README.md)."
             exit 1
           fi
           (umask 077 && printf '%s' "${APPLE_API_KEY_CONTENT}" > "${RUNNER_TEMP}/AuthKey.p8")
@@ -94,9 +108,13 @@ jobs:
         run: python3 scripts/release/third_party_notices.py target/THIRD_PARTY_NOTICES.txt
 
       - name: Merge the Right Lane config
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BASE: ${{ steps.version.outputs.base }}
         run: |
           set -euo pipefail
-          jq -c '. * {"bundle":{"resources":{"../target/THIRD_PARTY_NOTICES.txt":"licenses/THIRD_PARTY_NOTICES.txt"}}}' \
+          jq -c --arg version "${VERSION}" --arg bundle_version "${BASE}.${GITHUB_RUN_NUMBER}" \
+            '. * {"version":$version,"bundle":{"createUpdaterArtifacts":true,"macOS":{"bundleVersion":$bundle_version},"resources":{"../target/THIRD_PARTY_NOTICES.txt":"licenses/THIRD_PARTY_NOTICES.txt"}}}' \
             rightlane/tauri.rightlane.json > "${RUNNER_TEMP}/rightlane.json"
           echo "RIGHTLANE_CONFIG=$(cat "${RUNNER_TEMP}/rightlane.json")" >> "${GITHUB_ENV}"
 
@@ -110,6 +128,8 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           TAURI_BUNDLER_DMG_IGNORE_CI: "true"
         run: pnpm tauri build --target aarch64-apple-darwin --bundles app,dmg --config "${RIGHTLANE_CONFIG}"
 
@@ -119,8 +139,9 @@ jobs:
           bundle=target/aarch64-apple-darwin/release/bundle
           app="$(find "${bundle}/macos" -maxdepth 1 -name '*.app' | head -1)"
           dmg="$(find "${bundle}/dmg" -maxdepth 1 -name '*.dmg' | head -1)"
-          test -d "${app}" && test -f "${dmg}"
-          { echo "APP=${app}"; echo "DMG=${dmg}"; } >> "${GITHUB_ENV}"
+          updater="$(find "${bundle}/macos" -maxdepth 1 -name '*.app.tar.gz' | head -1)"
+          test -d "${app}" && test -f "${dmg}" && test -f "${updater}" && test -s "${updater}.sig"
+          { echo "APP=${app}"; echo "DMG=${dmg}"; echo "UPDATER=${updater}"; } >> "${GITHUB_ENV}"
 
       # Tauri notarizes and staples the app, but only signs the DMG.
       - name: Notarize and staple the DMG
@@ -156,10 +177,45 @@ jobs:
           xcrun stapler validate "${APP}"
           xcrun stapler validate "${DMG}"
 
-      - name: Stage release assets
+      # A key mismatch would publish updates every installed app rejects.
+      - name: Verify the update signature
         run: |
+          set -euo pipefail
+          brew install minisign
+          jq -r '.plugins.updater.pubkey' rightlane/tauri.rightlane.json | base64 -d > "${RUNNER_TEMP}/updater.pub"
+          base64 -d < "${UPDATER}.sig" > "${RUNNER_TEMP}/updater.minisig"
+          if ! minisign -V -q -p "${RUNNER_TEMP}/updater.pub" -m "${UPDATER}" -x "${RUNNER_TEMP}/updater.minisig"; then
+            echo "::error title=Updater signature rejected::The update package does not verify against the pubkey in rightlane/tauri.rightlane.json."
+            exit 1
+          fi
+
+      - name: Stage release assets
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
           mkdir dist
-          cp "${DMG}" "dist/RightLane-${{ steps.version.outputs.tag }}-macOS-arm64.dmg"
+          cp "${DMG}" "dist/RightLane-${TAG}-macOS-arm64.dmg"
+          cp "${UPDATER}" dist/RightLane-macOS-arm64.app.tar.gz
+          cp "${UPDATER}.sig" dist/RightLane-macOS-arm64.app.tar.gz.sig
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/RightLane-macOS-arm64.app.tar.gz"
+          jq -n \
+            --arg version "${VERSION}" \
+            --arg notes "Right Lane ${TAG#rl-}" \
+            --arg pub_date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg url "${url}" \
+            --arg sig "$(cat dist/RightLane-macOS-arm64.app.tar.gz.sig)" \
+            '{
+              version: $version,
+              notes: $notes,
+              pub_date: $pub_date,
+              platforms: {
+                "darwin-aarch64": {signature: $sig, url: $url},
+                "darwin-aarch64-app": {signature: $sig, url: $url}
+              }
+            }' > dist/latest.json
+          cat dist/latest.json
 
       # Keep the DMG as a run artifact too, so a publish failure never loses a build.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
