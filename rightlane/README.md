@@ -25,7 +25,19 @@ Rules of thumb:
 
 ### Upstream files we edit
 
-None yet.
+**No sign-in.** Right Lane has no Zephium account. Upstream already handles an
+account that is "unavailable" (the toolbar, new tab page, settings card, Work
+menu and model picker all hide their sign-in parts), so we just never start
+the account service and remove the two entry points that ignore that state.
+
+| File | Change |
+| --- | --- |
+| `desktop/src/account.rs` | `RIGHTLANE_NO_ACCOUNT` makes `install` return before the account service starts, so no account server or keychain entry is touched |
+| `desktop/src/lib.rs` | Drops the "Account…" item from the profile menu |
+| `frame/src/features/settings/lib/settings-model.ts` | Hides the Account page from Settings and its search (`account: () => false`) |
+| `frame/src/features/settings/tests/settings-model.test.ts` | Expects Account to stay hidden |
+
+To bring sign-in back, set `RIGHTLANE_NO_ACCOUNT` to `false` and revert the other three.
 
 ## Syncing with Zephium
 
