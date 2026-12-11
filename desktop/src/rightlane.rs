@@ -3,6 +3,8 @@
 //! through their signed-in Claude Code and Codex apps. See
 //! `crates/rightlane-bridge` and `rightlane/README.md`.
 
+pub(crate) mod open_file;
+
 /// Starts the bridge in the background. An endpoint the person set themselves
 /// is left alone; an empty one, or one from an earlier launch of the bridge,
 /// is set to the running bridge.

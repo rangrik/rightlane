@@ -169,9 +169,11 @@ pub(crate) async fn media_open(
     if !path.is_file() {
         return Ok(false);
     }
-    let opened = tokio::task::spawn_blocking(move || open_with_os(&path))
-        .await
-        .unwrap_or(false);
+    let opened = tokio::task::spawn_blocking(move || {
+        super::rightlane::open_file::open(&path, &asset, open_with_os)
+    })
+    .await
+    .unwrap_or(false);
     Ok(opened)
 }
 
