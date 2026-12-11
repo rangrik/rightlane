@@ -4456,6 +4456,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "rightlane-keychain"
+version = "0.1.0"
+dependencies = [
+ "core-foundation 0.10.1",
+ "dirs 7.0.0",
+ "security-framework",
+ "security-framework-sys",
+ "zephium-credentials",
+ "zeroize",
+]
+
+[[package]]
 name = "ring"
 version = "0.17.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7775,6 +7787,7 @@ dependencies = [
  "reqwest",
  "rfd 0.18.0",
  "rightlane-bridge",
+ "rightlane-keychain",
  "serde",
  "serde_json",
  "specta",

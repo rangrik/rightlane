@@ -67,7 +67,7 @@ fn service(profile: &str, server: &str) -> String {
         )
     }
     #[cfg(not(target_os = "windows"))]
-    format!("app.zephium.connection.{profile}.{server}")
+    format!("app.rightlane.connection.{profile}.{server}")
 }
 
 /// Reads one secret. Blocking.
