@@ -17,6 +17,7 @@ with as few conflicts as possible.
 | Weekly upstream sync | `.github/workflows/rightlane-sync-upstream.yml`, last synced commit in `rightlane/UPSTREAM` | No |
 | Work on your Claude and ChatGPT plans | `crates/rightlane-bridge/` and `desktop/src/rightlane.rs` | Three lines, listed below |
 | Arc-style sidebar (Essentials on top, spaces at the foot) | `RightLaneEssentials.svelte`, `RightLaneSpaceStrip.svelte` | Two files, listed below |
+| Keychain items named Right Lane, not Zephium | `crates/rightlane-keychain/` and `desktop/src/rightlane.rs` | Seven lines, listed below |
 | Code changes for features | Small, focused commits; list each one below | Yes, kept to a minimum |
 
 Rules of thumb:
@@ -64,6 +65,35 @@ Our own files: `frame/src/app/browser/RightLaneEssentials.svelte` and
 | `frame/src/features/tabs/index.ts` | Exports `RightLaneSpaceStrip` |
 
 To go back to Zephium's layout, set `arcSidebar` to `false` in `Shell.svelte`.
+
+**Plans in onboarding.** The AI step offers "Your Claude or ChatGPT plan"
+first; choosing it makes the plan's model (Claude Opus when Claude Code is
+signed in) lead Work. Its logic and English text live in
+`frame/src/features/onboarding/lib/plans.ts`.
+
+| File | Change |
+| --- | --- |
+| `frame/src/features/onboarding/lib/minds.ts` | Adds `"plan"` to `Mind` |
+| `frame/src/features/onboarding/components/steps/Models.svelte` | Looks for plan models and lists the plan card first |
+| `frame/src/features/onboarding/components/Onboarding.svelte` | Passes the profile and plans, and chooses the lead model on finish |
+| `frame/src/app/onboarding/tests/OnboardingApp.component.test.ts` | Mocks for plan models, and a test for the plan choice |
+
+**Keychain names.** Model keys and connection secrets are saved in the login
+Keychain as `app.rightlane.agent-provider.*` and `app.rightlane.connection.*`
+instead of `app.zephium.*`, so macOS prompts name Right Lane. On launch, the
+release app (`app.rightlane` only) moves any items older builds saved under the
+Zephium names, keeping each account and secret. Reading an item another build
+made asks for the Mac password once; the moved item belongs to the running app.
+A test in `crates/rightlane-keychain` fails if a sync brings a Zephium name back.
+
+| File | Change |
+| --- | --- |
+| `crates/zephium-agentic/src/provider_transport/lead/keys.rs` | One line at the top of each macOS `read`, `write`, `delete` and `present` maps `app.zephium.` to `app.rightlane.` |
+| `crates/zephium-agentic/src/provider_transport.rs` | `MACOS_OPENAI_KEYCHAIN_SERVICE` and `MACOS_TYPESAFE_KEYCHAIN_SERVICE` use `app.rightlane.` |
+| `crates/zephium-mcp/src/keychain.rs` | The macOS connection service name uses `app.rightlane.connection.` |
+| `desktop/Cargo.toml`, `Cargo.lock` | The `rightlane-keychain` dependency. If a sync clashes in the lock, run `cargo update -p rightlane-keychain` |
+
+Windows keeps Zephium's names, because its credential store only accepts them.
 
 ## Work on your Claude and ChatGPT plans
 
