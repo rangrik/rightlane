@@ -2,7 +2,10 @@
 //! endpoint at it, so Work runs on the person's own Claude and ChatGPT plans
 //! through their signed-in Claude Code and Codex apps. See
 //! `crates/rightlane-bridge` and `rightlane/README.md`. Also moves Keychain
-//! items to Right Lane's names; see `crates/rightlane-keychain`.
+//! items to Right Lane's names; see `crates/rightlane-keychain`. Work's
+//! "Open file" lives in `open_file`.
+
+pub(crate) mod open_file;
 
 /// Moves Keychain items older builds saved under Zephium's names, then starts
 /// the bridge.
@@ -29,8 +32,6 @@ fn migrate_keychain() {
         super::write_diagnostic(format_args!("rightlane keychain: not started"));
     }
 }
-
-pub(crate) mod open_file;
 
 /// Starts the bridge in the background. An endpoint the person set themselves
 /// is left alone; an empty one, or one from an earlier launch of the bridge,
