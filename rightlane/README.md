@@ -63,6 +63,7 @@ Our own files: `frame/src/app/browser/RightLaneEssentials.svelte` and
 | --- | --- |
 | `frame/src/app/browser/Shell.svelte` | Two imports, the `arcSidebar` flag, `RightLaneEssentials` above `SidebarBody`, and an `{:else if arcSidebar}` dock that holds the space strip. Upstream's own dock is left untouched below it |
 | `frame/src/features/tabs/index.ts` | Exports `RightLaneSpaceStrip` |
+| `frame/src/app/browser/tests/Shell.component.test.ts` | The Essentials activation test walks the one top grid instead of the dock row and stack |
 
 To go back to Zephium's layout, set `arcSidebar` to `false` in `Shell.svelte`.
 
