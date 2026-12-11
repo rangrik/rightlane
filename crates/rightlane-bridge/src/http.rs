@@ -100,7 +100,18 @@ async fn handle(mut stream: TcpStream, state: &State) -> std::io::Result<()> {
             let models = state.agents.models().await;
             let data: Vec<_> = models
                 .iter()
-                .map(|id| json!({"id": id, "object": "model", "owned_by": owner(id)}))
+                .map(|model| {
+                    let mut row = json!({
+                        "id": model.id,
+                        "object": "model",
+                        "owned_by": owner(&model.id),
+                        "name": model.name,
+                    });
+                    if let Some(context) = model.context {
+                        row["context_length"] = context.into();
+                    }
+                    row
+                })
                 .collect();
             let body = json!({"object": "list", "data": data}).to_string();
             respond(&mut stream, 200, &body).await
