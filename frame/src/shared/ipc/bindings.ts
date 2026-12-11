@@ -161,6 +161,16 @@ export const commands = {
 	/**  Deletes one of a site's styles from Settings. */
 	pageStyleRemoveFor: (profile: string, site: string, style: string) => __TAURI_INVOKE<PageStylesAllV1>("page_style_remove_for", { profile, site, style }),
 	/**
+	 *  The text selected in `tab`'s current document, or none when nothing is
+	 *  selected or the page cannot be read.
+	 */
+	rightlaneCommentSelection: (tab: string) => __TAURI_INVOKE<string | null>("rightlane_comment_selection", { tab }),
+	/**
+	 *  Scrolls `tab` to `quote` and marks it briefly. False when the passage is
+	 *  not on the page or the page cannot be read.
+	 */
+	rightlaneCommentReveal: (tab: string, quote: string) => __TAURI_INVOKE<boolean>("rightlane_comment_reveal", { tab, quote }),
+	/**
 	 *  The account now, refreshing what is stale in the background. Asks no
 	 *  server unless the person is signed in or chose one.
 	 */
@@ -3584,7 +3594,7 @@ export type TimeResponse = { kind: "report"; buckets: TimeBucketView[];
 /**  The same span just before, for comparison. */
 previous: TimeBucketView; sites: SiteTimeView[] } | { kind: "focus_days"; days: FocusDayView[] } | { kind: "error"; error: TimeError };
 
-export type ToolKind = "notes" | "tasks" | "ai" | "history" | "downloads" | "bookmarks" | "time";
+export type ToolKind = "notes" | "tasks" | "ai" | "history" | "downloads" | "bookmarks" | "time" | "comments";
 
 export type TriggerChange = { type: "applied"; trigger: LauncherTrigger } | { type: "rejected"; reason: Rejection; trigger: LauncherTrigger };
 

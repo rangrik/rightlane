@@ -37,7 +37,8 @@
   // A tool whose feature is off is not offered here either.
   const shelf = $derived<ToolKind[]>([
     ...(preferences.aiEnabled() && !privately ? [ASK_TOOL] : []),
-    ...SHELF_TOOLS.filter((kind) => preferences.enabled(kind)),
+    // Comments are notes, so they come and go with Notes.
+    ...SHELF_TOOLS.filter((kind) => preferences.enabled(kind === "comments" ? "notes" : kind)),
   ]);
   const groups = $derived([shelf, RECORD_TOOLS].filter((group) => group.length > 0));
   // Rows settle in nearest the case first, so each counts from the bottom:

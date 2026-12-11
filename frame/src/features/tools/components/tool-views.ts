@@ -8,6 +8,7 @@ import {
   Download01Icon,
   Bookmark02Icon,
   BubbleChatIcon,
+  Comment01Icon,
 } from "@hugeicons/core-free-icons";
 export const tools = {
   notes: {
@@ -51,6 +52,13 @@ export const tools = {
     empty: m.bookmarks_empty,
     icon: Bookmark02Icon,
     load: () => import("./previews/BookmarksView.svelte"),
+  },
+  comments: {
+    title: m.tool_comments,
+    description: m.tool_comments_help,
+    empty: m.comments_empty,
+    icon: Comment01Icon,
+    load: () => import("./previews/CommentsView.svelte"),
   },
   time: {
     title: m.tool_time,

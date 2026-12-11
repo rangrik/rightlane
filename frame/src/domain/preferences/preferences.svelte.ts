@@ -109,7 +109,8 @@ function featureOf(command: string): Feature | "ai" | null {
   if (["work.dictate", "tool.ai", "mode.choose"].includes(command)) return "ai";
   if (command === "browser.work" || command === "mode.work" || command.startsWith("work."))
     return "work";
-  if (["tool.notes", "browser.notes", "note.new"].includes(command)) return "notes";
+  if (["tool.notes", "browser.notes", "note.new", "tool.comments"].includes(command))
+    return "notes";
   if (command === "tool.tasks" || command === "browser.tasks") return "tasks";
   if (
     ["tool.time", "browser.time", "settings.focus"].includes(command) ||

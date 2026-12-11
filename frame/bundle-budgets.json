@@ -54,6 +54,14 @@
       "js": 20759,
       "css": 6190
     },
+    "lazy:features/comments/components/Comments.svelte": {
+      "js": 66685,
+      "css": 7440
+    },
+    "lazy:features/comments/index.ts": {
+      "js": 141,
+      "css": 0
+    },
     "lazy:features/downloads/components/DownloadsList.svelte": {
       "js": 13717,
       "css": 4459
@@ -276,6 +284,10 @@
     },
     "lazy:features/tools/components/previews/ChatView.svelte": {
       "js": 11087,
+      "css": 3555
+    },
+    "lazy:features/tools/components/previews/CommentsView.svelte": {
+      "js": 11118,
       "css": 3555
     },
     "lazy:features/tools/components/previews/DownloadsView.svelte": {

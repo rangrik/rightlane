@@ -113,6 +113,7 @@ test("the profile opens on a switcher of who you are, then the tools", async () 
   expect(names(screen.container)).toEqual([
     "Ask Zephium",
     "Notes",
+    "Comments",
     "Tasks",
     "Time",
     "History",
@@ -124,7 +125,7 @@ test("the profile opens on a switcher of who you are, then the tools", async () 
   const steps = [...screen.container.querySelectorAll<HTMLElement>(".shelf-item, .shelf-head")].map(
     (item) => Number(item.style.getPropertyValue("--step")),
   );
-  expect(steps).toEqual([8, 7, 6, 5, 4, 3, 2, 1, 0]);
+  expect(steps).toEqual([9, 8, 7, 6, 5, 4, 3, 2, 1, 0]);
   expect(screen.container.textContent).not.toContain("Manage Profiles");
   // The account is not this profile's: it lives on the New Tab page and in Work.
   expect(screen.getByRole("menuitem", { name: /^Account|^Sign in/u }).query()).toBeNull();

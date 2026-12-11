@@ -83,6 +83,8 @@ export type TaskInput = {
   list?: string | null;
   inbox?: boolean;
   priority?: TaskPriority;
+  /** Plain text kept with the task, such as the passages it came from. */
+  description?: string;
   /** The capture field as it read when this was submitted, when it has been
    *  emptied since. */
   draft?: string;
@@ -653,7 +655,7 @@ export class TaskSession {
           deadline: input.deadline ?? null,
           duration: input.duration ?? null,
         },
-        description: "",
+        description: (input.description ?? "").slice(0, 4096),
         completed: false,
         status: "open",
         assignee: "user",
