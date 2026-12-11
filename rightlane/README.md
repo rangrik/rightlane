@@ -11,7 +11,7 @@ with as few conflicts as possible.
 | --- | --- | --- |
 | Name, bundle ID, window title, updater endpoint | `rightlane/tauri.rightlane.json`, merged over `desktop/tauri.conf.json` at build time | No |
 | Logo and icons | `rightlane/icons/`, source in `rightlane/logo-src/` | No |
-| DMG installer background (Right Lane wordmark on Zephium's sky) | `rightlane/installer/`, set by `bundle.macOS.dmg.background` in `rightlane/tauri.rightlane.json` | No |
+| Wordmark (new tab, onboarding, About), welcome tagline and DMG background | `rightlane/brand/`; the wordmark and tagline are copied in by `apply-branding.sh`, the DMG background is set by `bundle.macOS.dmg.background` in `rightlane/tauri.rightlane.json` | No |
 | App name in menus, interface text, permission prompts and the in-app logo tile | `rightlane/scripts/apply-branding.sh`, run by the release build on its own checkout only | No (edits are never committed) |
 | Release builds | `.github/workflows/rightlane-release.yml` | No |
 | Weekly upstream sync | `.github/workflows/rightlane-sync-upstream.yml`, last synced commit in `rightlane/UPSTREAM` | No |
@@ -112,10 +112,17 @@ ripples, so the noise flows around you while you stay on your path. The SVG
 source and its generator are in `rightlane/logo-src/`. To change the icon,
 edit the SVG, re-render the files in `rightlane/icons/`, and commit both.
 
-## Installer background
+## Wordmark, tagline and installer background
 
-The DMG window uses `rightlane/installer/dmg-background.jpg`: Zephium's sky and
-arrow with the Right Lane wordmark (`wordmark.svg`, Inter Display Medium turned
-into outlines by `make-wordmark.py`). After changing either, re-render it from
-the repository root with `node rightlane/installer/render-dmg-background.mjs`
-(needs the frame's Playwright, `cd frame && pnpm install`) and commit the JPEG.
+Everything lives in `rightlane/brand/`:
+
+- `wordmark.svg` and `wordmark.ts`: "RIGHT LANE" in Inter Display Medium,
+  turned into outlines by `make-wordmark.py` (see its header for how to run
+  it). The build copies them over Zephium's wordmark, which the new tab,
+  onboarding and the About page all draw.
+- `tagline.txt`: the line under the name on the onboarding welcome screen
+  (English only; other languages keep Zephium's).
+- `dmg-background.jpg`: the DMG window, Zephium's sky and arrow with our
+  wordmark. After changing the wordmark, re-render it from the repository
+  root with `node rightlane/brand/render-dmg-background.mjs` (needs the
+  frame's Playwright, `cd frame && pnpm install`) and commit the JPEG.

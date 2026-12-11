@@ -3,7 +3,7 @@
 // with the Right Lane wordmark in place of Zephium's.
 //
 // Run from the repository root after changing the wordmark or the sky:
-//   node rightlane/installer/render-dmg-background.mjs
+//   node rightlane/brand/render-dmg-background.mjs
 // Needs only Node and the frame's Playwright Chromium. The result is committed, and
 // rightlane/tauri.rightlane.json points the DMG at it.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

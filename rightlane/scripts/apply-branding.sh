@@ -17,6 +17,14 @@ warn() { echo "::warning title=Right Lane branding::$*"; }
 cp "${here}/icons/128x128.png" frame/public/zephium-icon.png
 cp "${here}/icons/128x128@2x.png" frame/public/zephium-icon@2x.png
 
+# 1b. Wordmark: the name drawn on the new tab, during onboarding and on the
+#     About page. Same export shape as upstream's, so nothing else changes.
+cp "${here}/brand/wordmark.ts" frame/src/shared/lib/wordmark.ts
+cp "${here}/brand/wordmark.svg" frame/public/zephium-wordmark.svg
+sed -i.bak 's/aria-label="Zephium"/aria-label="'"${NAME}"'"/' \
+  frame/src/features/settings/components/sections/AboutPage.svelte \
+  && rm frame/src/features/settings/components/sections/AboutPage.svelte.bak
+
 # 2. Interface text in every language: only string values change, never keys.
 for file in frame/messages/*.json; do
   tmp="$(mktemp)"
@@ -25,6 +33,13 @@ for file in frame/messages/*.json; do
     "${file}" > "${tmp}"
   mv "${tmp}" "${file}"
 done
+
+# 2b. Onboarding's welcome tagline, in English (rightlane/brand/tagline.txt).
+tmp="$(mktemp)"
+jq --arg tagline "$(cat "${here}/brand/tagline.txt")" \
+  'if has("onb_tagline") then .onb_tagline = $tagline else error("onb_tagline is gone") end' \
+  frame/messages/en.json > "${tmp}" && mv "${tmp}" frame/messages/en.json \
+  || { rm -f "${tmp}"; warn "Upstream renamed onb_tagline; the welcome screen keeps Zephium's tagline."; }
 
 # 3. macOS permission prompts.
 sed -i.bak "s/Zephium/${NAME}/g" desktop/Info.plist && rm desktop/Info.plist.bak

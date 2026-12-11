@@ -36,7 +36,7 @@
     ],
     "macOS": {
       "dmg": {
-        "background": "../rightlane/installer/dmg-background.jpg"
+        "background": "../rightlane/brand/dmg-background.jpg"
       }
     }
   },
