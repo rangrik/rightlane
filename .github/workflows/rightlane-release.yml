@@ -3,9 +3,9 @@
 # Start it from Actions > "Right Lane release" > Run workflow, or push a tag
 # that starts with "rl-". The DMG is then one click away under Releases.
 #
-# Signing is optional. When the Apple secrets listed in rightlane/README.md are
-# set, the app is signed with Developer ID and notarized. Without them the app
-# is ad-hoc signed, and macOS asks you to allow it once in System Settings.
+# Every build is signed with Developer ID and notarized by Apple. The run fails
+# early if any Apple secret listed in rightlane/README.md is missing, so an
+# unsigned DMG is never published.
 #
 # This file is ours alone, so upstream merges never touch it.
 name: Right Lane release
@@ -66,20 +66,26 @@ jobs:
           echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
           echo "Building Right Lane ${tag} (Zephium ${base})"
 
-      - name: Choose signing mode
-        id: signing
+      - name: Require Apple signing secrets
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_CONTENT }}
         run: |
-          if [[ -n "${APPLE_CERTIFICATE}" && -n "${APPLE_API_KEY_CONTENT}" ]]; then
-            echo "mode=developer-id" >> "${GITHUB_OUTPUT}"
-            (umask 077 && printf '%s' "${APPLE_API_KEY_CONTENT}" > "${RUNNER_TEMP}/AuthKey.p8")
-            echo "Signing with Developer ID and notarizing."
-          else
-            echo "mode=adhoc" >> "${GITHUB_OUTPUT}"
-            echo "::warning title=Unsigned build::Apple secrets are not set, so this build is ad-hoc signed and not notarized."
+          missing=()
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY \
+            APPLE_TEAM_ID APPLE_API_ISSUER APPLE_API_KEY APPLE_API_KEY_CONTENT; do
+            [[ -n "${!name}" ]] || missing+=("${name}")
+          done
+          if (( ${#missing[@]} )); then
+            echo "::error title=Missing Apple secrets::Set ${missing[*]} before releasing. Right Lane only ships signed, notarized builds."
+            exit 1
           fi
+          (umask 077 && printf '%s' "${APPLE_API_KEY_CONTENT}" > "${RUNNER_TEMP}/AuthKey.p8")
 
       - name: Apply Right Lane branding
         run: rightlane/scripts/apply-branding.sh
@@ -95,7 +101,6 @@ jobs:
           echo "RIGHTLANE_CONFIG=$(cat "${RUNNER_TEMP}/rightlane.json")" >> "${GITHUB_ENV}"
 
       - name: Build (Developer ID, notarized)
-        if: steps.signing.outputs.mode == 'developer-id'
         working-directory: desktop
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -105,14 +110,6 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
-          TAURI_BUNDLER_DMG_IGNORE_CI: "true"
-        run: pnpm tauri build --target aarch64-apple-darwin --bundles app,dmg --config "${RIGHTLANE_CONFIG}"
-
-      - name: Build (ad-hoc signed)
-        if: steps.signing.outputs.mode == 'adhoc'
-        working-directory: desktop
-        env:
-          APPLE_SIGNING_IDENTITY: "-"
           TAURI_BUNDLER_DMG_IGNORE_CI: "true"
         run: pnpm tauri build --target aarch64-apple-darwin --bundles app,dmg --config "${RIGHTLANE_CONFIG}"
 
@@ -127,7 +124,6 @@ jobs:
 
       # Tauri notarizes and staples the app, but only signs the DMG.
       - name: Notarize and staple the DMG
-        if: steps.signing.outputs.mode == 'developer-id'
         env:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
@@ -144,10 +140,21 @@ jobs:
             exit 1
           fi
           xcrun stapler staple "${DMG}"
-          spctl -a -vv -t exec "${APP}"
 
-      - name: Verify the app signature
-        run: codesign --verify --deep --strict --verbose=2 "${APP}"
+      - name: Verify signing and notarization
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          codesign --verify --deep --strict --verbose=2 "${APP}"
+          team="$(codesign -dv "${APP}" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
+          if [[ "${team}" != "${APPLE_TEAM_ID}" ]]; then
+            echo "::error title=Wrong signing team::The app is signed by team '${team}', not APPLE_TEAM_ID."
+            exit 1
+          fi
+          spctl -a -vv -t exec "${APP}"
+          xcrun stapler validate "${APP}"
+          xcrun stapler validate "${DMG}"
 
       - name: Stage release assets
         run: |
@@ -167,15 +174,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
           BASE: ${{ steps.version.outputs.base }}
-          MODE: ${{ steps.signing.outputs.mode }}
           PRERELEASE: ${{ inputs.prerelease && 'true' || 'false' }}
         run: |
           set -euo pipefail
-          if [[ "${MODE}" == adhoc ]]; then
-            install_note="This build is not notarized. After you drag it to Applications, run \`xattr -dr com.apple.quarantine \"/Applications/Right Lane.app\"\` once, or allow it in System Settings > Privacy & Security."
-          else
-            install_note="Signed with Developer ID and notarized by Apple."
-          fi
+          install_note="Signed with Developer ID and notarized by Apple."
           notes="Right Lane, built on Zephium ${BASE}, from commit ${GITHUB_SHA::12}.
 
           ${install_note}"

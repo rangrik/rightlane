@@ -64,8 +64,9 @@ The app version follows Zephium's version. Release tags look like
 
 ## Apple signing secrets
 
-Add these under Settings > Secrets and variables > Actions. Without them,
-builds are ad-hoc signed and need a one-time allow on first launch.
+Add these under Settings > Secrets and variables > Actions. Every release is
+signed with Developer ID and notarized, and the release workflow fails if any
+of them is missing.
 
 | Secret | What it is |
 | --- | --- |
