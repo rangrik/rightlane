@@ -88,6 +88,18 @@ A test in `crates/rightlane-keychain` fails if a sync brings a Zephium name back
 
 Windows keeps Zephium's names, because its credential store only accepts them.
 
+**Open files from Work.** Upstream stores each Media & Files item under its
+digest with no extension and hands that path to the OS, so "Open file" on a
+PDF or Markdown note does nothing on a Mac. We open a copy under the file's
+own name instead (only for known document and picture types, so nothing
+becomes runnable), kept a week in `$TMPDIR/Right Lane Files`. Text that no
+app claims, such as Markdown on a stock Mac, opens in the default text editor.
+The logic lives in `desktop/src/rightlane/open_file.rs`.
+
+| File | Change |
+| --- | --- |
+| `desktop/src/media.rs` | `media_open` calls `rightlane::open_file::open` with upstream's `open_with_os` |
+
 ## Work on your Claude and ChatGPT plans
 
 Work can run on the Claude and ChatGPT plans you already pay for, through the
