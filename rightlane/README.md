@@ -14,6 +14,7 @@ with as few conflicts as possible.
 | App name in menus, interface text, permission prompts and the in-app logo tile | `rightlane/scripts/apply-branding.sh`, run by the release build on its own checkout only | No (edits are never committed) |
 | Release builds | `.github/workflows/rightlane-release.yml` | No |
 | Weekly upstream sync | `.github/workflows/rightlane-sync-upstream.yml`, last synced commit in `rightlane/UPSTREAM` | No |
+| Work on your Claude and ChatGPT plans | `crates/rightlane-bridge/` and `desktop/src/rightlane.rs` | Three lines, listed below |
 | Code changes for features | Small, focused commits; list each one below | Yes, kept to a minimum |
 
 Rules of thumb:
@@ -38,6 +39,51 @@ the account service and remove the two entry points that ignore that state.
 | `frame/src/features/settings/tests/settings-model.test.ts` | Expects Account to stay hidden |
 
 To bring sign-in back, set `RIGHTLANE_NO_ACCOUNT` to `false` and revert the other three.
+
+**Work on your plans.** Starts the subscription bridge (see below).
+
+| File | Change |
+| --- | --- |
+| `desktop/src/lib.rs` | `mod rightlane;` and `rightlane::install();` after `work_models::install(app);` |
+| `desktop/Cargo.toml` | Adds the `rightlane-bridge` dependency |
+| `Cargo.lock` | The `rightlane-bridge` entry. If a sync clashes here, run `cargo update -p rightlane-bridge` |
+
+## Work on your Claude and ChatGPT plans
+
+Work can run on the Claude and ChatGPT plans you already pay for, through the
+Claude Code (`claude`) and Codex (`codex`) apps signed in on your Mac. No API
+keys are involved.
+
+How it works: when Right Lane starts, it serves a small local endpoint on
+`http://127.0.0.1:47821/v1` (the next free port up to 47830) and sets it as
+Work's custom endpoint in Settings → AI, unless you already set your own. Work
+treats it like Ollama or LM Studio. Each model call runs `claude -p` or
+`codex exec` once, with their own tools, MCP servers and sessions turned off,
+and turns the answer back into text and tool calls for Work.
+
+Models appear in the picker as `claude-plan/opus`, `claude-plan/sonnet`,
+`claude-plan/fable`, `claude-plan/haiku` and `chatgpt-plan/<model>` (the models
+Codex lists for your plan). An app that is not installed or not signed in is
+left out. To set it up once:
+
+```
+npm install -g @anthropic-ai/claude-code @openai/codex   # or their own installers
+claude        # sign in with your Claude account, then quit
+codex login   # sign in with ChatGPT
+```
+
+Things to know:
+
+- API-key variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and the like) are
+  removed from the apps' environment, so calls use your plan, never an API account.
+- Anthropic counts `claude -p` as programmatic use. Depending on your plan it
+  draws from your plan's limits or its monthly Agent SDK credit. Codex calls use
+  your ChatGPT plan's Codex limits.
+- When a plan's limit is reached, Work shows it as a rate limit.
+- Calls are slower to start than a direct API (each one starts the app), and
+  answers arrive whole rather than word by word.
+- Work's web search still needs an OpenAI key or a model with built-in search.
+- Only this Mac can reach the endpoint. Requests from web pages are refused.
 
 ## Syncing with Zephium
 

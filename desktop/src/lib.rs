@@ -122,6 +122,7 @@ mod relaunch;
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
 mod renderer_recovery;
 mod resource_close;
+mod rightlane;
 mod search_providers;
 mod spaces;
 mod startup_alert;
@@ -7260,6 +7261,7 @@ fn finish_browser_setup(
     menu_text::set_language(store.app_setting("ui.language").as_deref());
     updates::schedule_native_checks(app);
     work_models::install(app);
+    rightlane::install();
     // The benchmark must not reach the person's keychain or the
     // account server: the keychain asks for their password.
     #[cfg(feature = "adblock-qa")]
