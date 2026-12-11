@@ -33,7 +33,12 @@
       "../rightlane/icons/128x128@2x.png",
       "../rightlane/icons/icon.icns",
       "../rightlane/icons/icon.ico"
-    ]
+    ],
+    "macOS": {
+      "dmg": {
+        "background": "../rightlane/brand/dmg-background.jpg"
+      }
+    }
   },
   "plugins": {
     "updater": {
