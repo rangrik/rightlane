@@ -100,7 +100,7 @@ const OPENAI_CLIENT_REQUEST_ID_DOMAIN: &[u8] = b"ZEPHIUM-OPENAI-CLIENT-REQUEST-I
 
 /// Login-Keychain service holding the development OpenAI provider credential.
 #[cfg(target_os = "macos")]
-pub const MACOS_OPENAI_KEYCHAIN_SERVICE: &str = "app.zephium.agent-provider.openai";
+pub const MACOS_OPENAI_KEYCHAIN_SERVICE: &str = "app.rightlane.agent-provider.openai";
 /// Login-Keychain account holding the development OpenAI provider credential.
 #[cfg(target_os = "macos")]
 pub const MACOS_OPENAI_KEYCHAIN_ACCOUNT: &str = "development";
@@ -351,7 +351,7 @@ pub fn load_macos_development_openai_credential(
 
 /// Fixed TypeSafe item in the person's login Keychain.
 #[cfg(target_os = "macos")]
-pub const MACOS_TYPESAFE_KEYCHAIN_SERVICE: &str = "app.zephium.agent-provider.typesafe";
+pub const MACOS_TYPESAFE_KEYCHAIN_SERVICE: &str = "app.rightlane.agent-provider.typesafe";
 /// Fixed development account for TypeSafe BYOK.
 #[cfg(target_os = "macos")]
 pub const MACOS_TYPESAFE_KEYCHAIN_ACCOUNT: &str = "development";

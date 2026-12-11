@@ -1,7 +1,34 @@
 //! Right Lane: starts the subscription bridge and points Work's custom
 //! endpoint at it, so Work runs on the person's own Claude and ChatGPT plans
 //! through their signed-in Claude Code and Codex apps. See
-//! `crates/rightlane-bridge` and `rightlane/README.md`.
+//! `crates/rightlane-bridge` and `rightlane/README.md`. Also moves Keychain
+//! items to Right Lane's names; see `crates/rightlane-keychain`.
+
+/// Moves Keychain items older builds saved under Zephium's names, then starts
+/// the bridge.
+pub(crate) fn install() {
+    migrate_keychain();
+    start_bridge();
+}
+
+/// Moves model keys and connection secrets saved under `app.zephium.…` to
+/// `app.rightlane.…`, once, off the main thread: the first read of each may
+/// wait on a macOS prompt. See `crates/rightlane-keychain`.
+fn migrate_keychain() {
+    let started = std::thread::Builder::new()
+        .name("rightlane-keychain".into())
+        .spawn(|| {
+            if let Some(report) = rightlane_keychain::migrate() {
+                super::write_diagnostic(format_args!(
+                    "rightlane keychain: moved={} copied={} skipped={} failed={}",
+                    report.moved, report.copied, report.skipped, report.failed
+                ));
+            }
+        });
+    if started.is_err() {
+        super::write_diagnostic(format_args!("rightlane keychain: not started"));
+    }
+}
 
 pub(crate) mod open_file;
 
@@ -9,7 +36,7 @@ pub(crate) mod open_file;
 /// is left alone; an empty one, or one from an earlier launch of the bridge,
 /// is set to the running bridge.
 #[cfg(feature = "work-product")]
-pub(crate) fn install() {
+fn start_bridge() {
     tauri::async_runtime::spawn(async {
         let Some(bridge) = rightlane_bridge::start().await else {
             super::write_diagnostic(format_args!("rightlane bridge: not started"));
@@ -35,7 +62,7 @@ pub(crate) fn install() {
 }
 
 #[cfg(not(feature = "work-product"))]
-pub(crate) fn install() {}
+fn start_bridge() {}
 
 /// Work's setting for the custom endpoint, as `zephium-app` stores it.
 #[cfg(feature = "work-product")]
