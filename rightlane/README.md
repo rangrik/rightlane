@@ -16,6 +16,7 @@ with as few conflicts as possible.
 | Release builds | `.github/workflows/rightlane-release.yml` | No |
 | Weekly upstream sync | `.github/workflows/rightlane-sync-upstream.yml`, last synced commit in `rightlane/UPSTREAM` | No |
 | Work on your Claude and ChatGPT plans | `crates/rightlane-bridge/` and `desktop/src/rightlane.rs` | Three lines, listed below |
+| Keychain items named Right Lane, not Zephium | `crates/rightlane-keychain/` and `desktop/src/rightlane.rs` | Seven lines, listed below |
 | Code changes for features | Small, focused commits; list each one below | Yes, kept to a minimum |
 
 Rules of thumb:
@@ -48,6 +49,23 @@ To bring sign-in back, set `RIGHTLANE_NO_ACCOUNT` to `false` and revert the othe
 | `desktop/src/lib.rs` | `mod rightlane;` and `rightlane::install();` after `work_models::install(app);` |
 | `desktop/Cargo.toml` | Adds the `rightlane-bridge` dependency |
 | `Cargo.lock` | The `rightlane-bridge` entry. If a sync clashes here, run `cargo update -p rightlane-bridge` |
+
+**Keychain names.** Model keys and connection secrets are saved in the login
+Keychain as `app.rightlane.agent-provider.*` and `app.rightlane.connection.*`
+instead of `app.zephium.*`, so macOS prompts name Right Lane. On launch, the
+release app (`app.rightlane` only) moves any items older builds saved under the
+Zephium names, keeping each account and secret. Reading an item another build
+made asks for the Mac password once; the moved item belongs to the running app.
+A test in `crates/rightlane-keychain` fails if a sync brings a Zephium name back.
+
+| File | Change |
+| --- | --- |
+| `crates/zephium-agentic/src/provider_transport/lead/keys.rs` | One line at the top of each macOS `read`, `write`, `delete` and `present` maps `app.zephium.` to `app.rightlane.` |
+| `crates/zephium-agentic/src/provider_transport.rs` | `MACOS_OPENAI_KEYCHAIN_SERVICE` and `MACOS_TYPESAFE_KEYCHAIN_SERVICE` use `app.rightlane.` |
+| `crates/zephium-mcp/src/keychain.rs` | The macOS connection service name uses `app.rightlane.connection.` |
+| `desktop/Cargo.toml`, `Cargo.lock` | The `rightlane-keychain` dependency. If a sync clashes in the lock, run `cargo update -p rightlane-keychain` |
+
+Windows keeps Zephium's names, because its credential store only accepts them.
 
 ## Work on your Claude and ChatGPT plans
 
