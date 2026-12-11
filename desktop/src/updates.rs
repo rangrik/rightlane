@@ -65,7 +65,7 @@ static INSTALL_AFTER_EXIT: Mutex<Option<(Parked, std::path::PathBuf)>> = Mutex::
 const SUPPORTED: bool = !cfg!(debug_assertions) && cfg!(any(target_os = "macos", windows));
 
 fn supported_identity(native_release: bool, identifier: &str) -> bool {
-    native_release && identifier == "app.zephium"
+    native_release && matches!(identifier, "app.zephium" | "app.rightlane")
 }
 
 fn supported(app: &tauri::AppHandle) -> bool {
@@ -686,6 +686,7 @@ mod tests {
     #[test]
     fn only_the_release_production_identity_can_use_the_production_updater() {
         assert!(supported_identity(true, "app.zephium"));
+        assert!(supported_identity(true, "app.rightlane"));
         for identifier in [
             "app.zephium.dev",
             "app.zephium.protection-qa",

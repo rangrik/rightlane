@@ -46,7 +46,7 @@ sed -i.bak "s/Zephium/${NAME}/g" desktop/Info.plist && rm desktop/Info.plist.bak
 
 # 4. Native menu labels (app menu, Help, About, Quit, Hide).
 changed=0
-for file in desktop/src/lib.rs desktop/src/help.rs; do
+for file in desktop/src/lib.rs desktop/src/help.rs desktop/src/updates.rs; do
   before="$(grep -c 'menu_text::label("[^"]*Zephium' "${file}" || true)"
   sed -i.bak -E "s/(menu_text::label\(\"[^\"]*)Zephium/\1${NAME}/g" "${file}" && rm "${file}.bak"
   changed=$((changed + before))
