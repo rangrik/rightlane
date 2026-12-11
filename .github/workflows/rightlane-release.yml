@@ -68,9 +68,7 @@ jobs:
           fi
           # The updater installs a release only when its version is higher.
           version="${base}-rl.${GITHUB_RUN_NUMBER}"
-          echo "base=${base}" >> "${GITHUB_OUTPUT}"
-          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
-          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          { echo "base=${base}"; echo "tag=${tag}"; echo "version=${version}"; } >> "${GITHUB_OUTPUT}"
           echo "Building Right Lane ${tag}, version ${version} (Zephium ${base})"
 
       - name: Require Apple signing secrets
