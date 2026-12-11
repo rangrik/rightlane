@@ -4017,6 +4017,7 @@
   "mini_choose_space": "Choose a space",
   "command_mini_open_in_main": "Open mini window in Zephium",
   "command_mini_keep_on_top": "Keep mini window on top",
+  "native_comment_on_selection": "Comment on Selection",
   "tool_comments": "Comments",
   "tool_comments_help": "Notes on what you read, kept beside the page.",
   "comments_empty": "No comments on this page yet",
