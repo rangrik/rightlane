@@ -1970,10 +1970,9 @@ fn sha256_file(path: &Path) -> Result<String, String> {
 
 fn git_blob(path: &Path) -> Result<String, String> {
     verify_regular_file(path)?;
-    let output = Command::new("git")
-        .arg("hash-object")
+    let output = crate::rightlane_git::sha1_hash_object()
         .arg("--no-filters")
-        .arg(path)
+        .arg(crate::rightlane_git::absolute(path))
         .output()
         .map_err(|error| format!("cannot hash {} with Git: {error}", path.display()))?;
     if !output.status.success() {

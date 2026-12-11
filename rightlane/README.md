@@ -62,6 +62,15 @@ signed in) lead Work. Its logic and English text live in
 | `frame/src/features/onboarding/components/Onboarding.svelte` | Passes the profile and plans, and chooses the lead model on finish |
 | `frame/src/app/onboarding/tests/OnboardingApp.component.test.ts` | Mocks for plan models, and a test for the plan choice |
 
+**CI in a SHA-256 repo.** Upstream's provenance checks compare vendored files
+to SHA-1 Git blob IDs. `xtask/src/rightlane_git.rs` runs `git hash-object`
+from outside the repository so it always hashes with SHA-1.
+
+| File | Change |
+| --- | --- |
+| `xtask/src/main.rs` | `mod rightlane_git;`, and the Tauri fixture check hashes through it |
+| `xtask/src/adblock_provenance.rs` | `git_blob` hashes through `rightlane_git` |
+
 **Keychain names.** Model keys and connection secrets are saved in the login
 Keychain as `app.rightlane.agent-provider.*` and `app.rightlane.connection.*`
 instead of `app.zephium.*`, so macOS prompts name Right Lane. On launch, the
@@ -72,7 +81,7 @@ A test in `crates/rightlane-keychain` fails if a sync brings a Zephium name back
 
 | File | Change |
 | --- | --- |
-| `crates/zephium-agentic/src/provider_transport/lead/keys.rs` | One line at the top of each macOS `read`, `write`, `delete` and `present` maps `app.zephium.` to `app.rightlane.` |
+| `crates/zephium-agentic/src/provider_transport/lead/keys.rs` | One line at the top of the macOS `read_once`, `write`, `delete` and `present` maps `app.zephium.` to `app.rightlane.` (not in `read`, whose 40 ms retry upstream's boundary check compares word for word) |
 | `crates/zephium-agentic/src/provider_transport.rs` | `MACOS_OPENAI_KEYCHAIN_SERVICE` and `MACOS_TYPESAFE_KEYCHAIN_SERVICE` use `app.rightlane.` |
 | `crates/zephium-mcp/src/keychain.rs` | The macOS connection service name uses `app.rightlane.connection.` |
 | `desktop/Cargo.toml`, `Cargo.lock` | The `rightlane-keychain` dependency. If a sync clashes in the lock, run `cargo update -p rightlane-keychain` |
