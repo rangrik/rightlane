@@ -6609,6 +6609,9 @@ fn build_menu(
         .item(&item("tab.below")?)
         .item(&item("tab.above")?)
         .separator()
+        // Right Lane: Ask is in the menu bar so its key outranks an
+        // extension's own Cmd+E (Claude's), which only menu keys do.
+        .item(&item("tool.ai")?)
         .item(&item("tool.notes")?)
         .item(&item("tool.tasks")?)
         .item(&item("tool.time")?)
@@ -9364,6 +9367,7 @@ mod tests {
             .collect();
         assert_eq!(pane, super::WORK_PANE_MENU_COMMAND_IDS);
         for id in [
+            "tool.ai",
             "tool.notes",
             "tool.tasks",
             "tool.time",

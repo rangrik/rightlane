@@ -117,6 +117,26 @@ The logic lives in `desktop/src/rightlane/open_file.rs`.
 | --- | --- |
 | `desktop/src/media.rs` | `media_open` calls `rightlane::open_file::open` with upstream's `open_with_os` |
 
+**Plan models in the picker.** The bridge names each model and gives its
+context; Work shows the plans under their own headings.
+
+| File | Change |
+| --- | --- |
+| `crates/zephium-agentic/src/provider_transport/lead/listing.rs` | A custom server's `name` and `context_length` are read (the id stands in when they are missing), plus a test |
+| `frame/src/features/work/components/bar/ModelPicker.svelte` | Rows of a custom server are split by `byPlan` from `frame/src/features/work/lib/rightlane-plans.ts`, each plan under a heading; the chip shows the plan's mark |
+| `frame/src/features/work/components/bar/ModelCard.svelte` | The card says "Claude plan · 200K context" for a plan model, with its mark. Also fixes an upstream bug: the "Its own pace" note used the class `fixed`, which Tailwind turns into `position: fixed`, so it sat over the tile |
+
+The look test `frame/src/features/work/tests/PlanPickerLook.component.test.ts` is ours too.
+
+**Ask on Cmd+E.** An extension may claim Cmd+E for itself (Claude's does),
+and only shortcuts in the menu bar outrank an extension's.
+
+| File | Change |
+| --- | --- |
+| `desktop/src/lib.rs` | "Ask Zephium" (`tool.ai`) is in the Window menu, above Notes, and the menu test expects it |
+
+`apply-branding.sh` renames that command to "Ask Right Lane" at build time.
+
 ## Work on your Claude and ChatGPT plans
 
 Work can run on the Claude and ChatGPT plans you already pay for, through the
@@ -130,10 +150,10 @@ treats it like Ollama or LM Studio. Each model call runs `claude -p` or
 `codex exec` once, with their own tools, MCP servers and sessions turned off,
 and turns the answer back into text and tool calls for Work.
 
-Models appear in the picker as `claude-plan/opus`, `claude-plan/sonnet`,
-`claude-plan/fable`, `claude-plan/haiku` and `chatgpt-plan/<model>` (the models
-Codex lists for your plan). An app that is not installed or not signed in is
-left out. To set it up once:
+Models appear in the picker under "Claude subscription" (Claude Fable, Opus,
+Sonnet and Haiku) and "ChatGPT subscription" (the models Codex lists for your
+plan, newest first). Behind the names, their ids are `claude-plan/<alias>` and
+`chatgpt-plan/<model>`. An app that is not installed or not signed in is left out. To set it up once:
 
 ```
 npm install -g @anthropic-ai/claude-code @openai/codex   # or their own installers

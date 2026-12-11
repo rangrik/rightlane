@@ -38,6 +38,7 @@
   import ModelCard, { type CardSubject } from "./ModelCard.svelte";
   import ModelRail, { type Seat, type View } from "./ModelRail.svelte";
   import { tiers } from "./model-tier";
+  import { byPlan, planOf } from "../../lib/rightlane-plans";
   import "$shared/ui/Menu/popover.css";
   import "$shared/ui/Shine/shine.css";
 
@@ -87,7 +88,14 @@
   const tierOf = $derived(tiers(groups.ready));
 
   type Item = { id: string; entry: WorkModelEntry };
-  type Section = { key: string; label: string; provider: WorkModelProvider; items: Item[] };
+  type Section = {
+    key: string;
+    label: string;
+    provider: WorkModelProvider;
+    items: Item[];
+    /** Right Lane: a plan's heading, and its mark, inside the custom server's list. */
+    plan?: WorkModelProvider;
+  };
 
   const nameOf = (provider: WorkModelProvider) =>
     provider === "cloud"
@@ -169,6 +177,19 @@
           )
           .map((entry) => ({ id: entry.id, entry })),
       }))
+      .flatMap((section) =>
+        byPlan(section.items).map((group, at) =>
+          group.plan
+            ? {
+                ...section,
+                key: `${section.key}-${group.plan.key}`,
+                label: group.plan.label,
+                items: group.items,
+                plan: group.plan.mark,
+              }
+            : { ...section, key: at ? `${section.key}-rest` : section.key, items: group.items },
+        ),
+      )
       .filter((section) => section.items.length);
   });
   const hits = $derived(searching ? new Set(sections.map((section) => section.provider)) : null);
@@ -590,7 +611,10 @@
     >
       {#if current}
         <span class="trigger-mark" aria-hidden="true"
-          ><ProviderMark provider={current.model.provider} size={15} /></span
+          ><ProviderMark
+            provider={planOf(current)?.mark ?? current.model.provider}
+            size={15}
+          /></span
         >
         <span class="trigger-name">{shortName(current)}</span>
         {#if effort && levels.length > 1}<span class="trigger-level"
@@ -750,12 +774,15 @@
               {#each sections as section (section.key)}
                 <div
                   class="section"
-                  role={spanning ? "group" : undefined}
-                  aria-labelledby={spanning ? `${uid}-${section.key}` : undefined}
+                  role={spanning || section.plan ? "group" : undefined}
+                  aria-labelledby={spanning || section.plan ? `${uid}-${section.key}` : undefined}
                 >
-                  {#if spanning}<div class="label" id="{uid}-{section.key}">
+                  {#if spanning || section.plan}<div class="label" id="{uid}-{section.key}">
                       <span class="label-mark" aria-hidden="true"
-                        ><ProviderMark provider={section.provider} size={12} /></span
+                        ><ProviderMark
+                          provider={section.plan ?? section.provider}
+                          size={12}
+                        /></span
                       ><span>{section.label}</span>
                     </div>{/if}
                   {#each section.items as item (item.id)}

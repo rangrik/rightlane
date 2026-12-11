@@ -18,9 +18,17 @@ use crate::chat::{Failure, Reply, Turn, Usage};
 /// Model ids Work sees start with these, so the bridge knows which app runs them.
 pub(crate) const CLAUDE_PREFIX: &str = "claude-plan/";
 pub(crate) const CODEX_PREFIX: &str = "chatgpt-plan/";
-/// Claude Code's model aliases, newest family first. Each follows the latest
-/// model of that family, so the list needs no updates.
-const CLAUDE_MODELS: [&str; 4] = ["opus", "sonnet", "fable", "haiku"];
+/// Claude Code's model aliases and the names Work shows for them, most capable
+/// first. Each alias follows the latest model of that family, so the list
+/// needs no updates.
+const CLAUDE_MODELS: [(&str, &str); 4] = [
+    ("fable", "Claude Fable"),
+    ("opus", "Claude Opus"),
+    ("sonnet", "Claude Sonnet"),
+    ("haiku", "Claude Haiku"),
+];
+/// What Claude Code gives a model to read by default.
+const CLAUDE_CONTEXT: u32 = 200_000;
 /// The Codex model used when the app cannot list its catalog.
 const CODEX_DEFAULT: &str = "default";
 const MAX_CODEX_MODELS: usize = 6;
@@ -39,8 +47,17 @@ const API_KEY_VARIABLES: [&str; 6] = [
     "CODEX_API_KEY",
 ];
 
-/// The model ids last listed, and when.
-type Listed = (Instant, Vec<String>);
+/// One model as the bridge lists it: the id Work sends back, the name the
+/// picker shows and, when known, how much the model reads.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Model {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) context: Option<u32>,
+}
+
+/// The models last listed, and when.
+type Listed = (Instant, Vec<Model>);
 
 /// Which app runs a model.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -98,8 +115,8 @@ impl Agents {
         self.claude.is_some() || self.codex.is_some()
     }
 
-    /// The model ids the signed-in apps offer, cached for a few minutes.
-    pub(crate) async fn models(&self) -> Vec<String> {
+    /// The models the signed-in apps offer, Claude's first, cached for a few minutes.
+    pub(crate) async fn models(&self) -> Vec<Model> {
         let mut listed = self.listed.lock().await;
         if let Some((at, models)) = listed.as_ref() {
             if at.elapsed() < LIST_TTL {
@@ -109,13 +126,20 @@ impl Agents {
         let mut models = Vec::new();
         if let Some(claude) = &self.claude {
             if self.signed_in(claude, &["auth", "status"]).await {
-                models.extend(CLAUDE_MODELS.iter().map(|m| format!("{CLAUDE_PREFIX}{m}")));
+                models.extend(CLAUDE_MODELS.iter().map(|(alias, name)| Model {
+                    id: format!("{CLAUDE_PREFIX}{alias}"),
+                    name: (*name).to_owned(),
+                    context: Some(CLAUDE_CONTEXT),
+                }));
             }
         }
         if let Some(codex) = &self.codex {
             if self.signed_in(codex, &["login", "status"]).await {
-                let slugs = self.codex_models(codex).await;
-                models.extend(slugs.into_iter().map(|m| format!("{CODEX_PREFIX}{m}")));
+                let listed = self.codex_models(codex).await;
+                models.extend(listed.into_iter().map(|model| Model {
+                    id: format!("{CODEX_PREFIX}{}", model.id),
+                    ..model
+                }));
             }
         }
         *listed = Some((Instant::now(), models.clone()));
@@ -168,7 +192,7 @@ impl Agents {
         !signed_out
     }
 
-    async fn codex_models(&self, codex: &Path) -> Vec<String> {
+    async fn codex_models(&self, codex: &Path) -> Vec<Model> {
         let mut command = self.command(codex);
         command.args(["debug", "models"]);
         let output = tokio::time::timeout(STATUS_TIMEOUT, command.output()).await;
@@ -181,7 +205,11 @@ impl Agents {
             _ => Vec::new(),
         };
         if listed.is_empty() {
-            vec![CODEX_DEFAULT.to_owned()]
+            vec![Model {
+                id: CODEX_DEFAULT.to_owned(),
+                name: "ChatGPT default".to_owned(),
+                context: None,
+            }]
         } else {
             listed
         }
@@ -309,8 +337,10 @@ fn valid_name(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_'))
 }
 
-fn codex_catalog(catalog: &Value) -> Vec<String> {
-    let mut rows: Vec<(i64, String)> = catalog
+/// The models Codex lists for the plan, by its own priority. Ids are Codex's
+/// slugs, without the bridge's prefix.
+fn codex_catalog(catalog: &Value) -> Vec<Model> {
+    let mut rows: Vec<(i64, Model)> = catalog
         .get("models")
         .and_then(Value::as_array)
         .into_iter()
@@ -322,14 +352,57 @@ fn codex_catalog(catalog: &Value) -> Vec<String> {
                 .get("priority")
                 .and_then(Value::as_i64)
                 .unwrap_or(i64::MAX);
-            valid_name(slug).then(|| (priority, slug.to_owned()))
+            let name = row
+                .get("display_name")
+                .and_then(Value::as_str)
+                .filter(|name| shown_name(name))
+                .map_or_else(|| model_name(slug), str::to_owned);
+            let context = row
+                .get("context_window")
+                .and_then(Value::as_u64)
+                .and_then(|n| u32::try_from(n).ok())
+                .filter(|n| *n > 0);
+            valid_name(slug).then(|| {
+                let id = slug.to_owned();
+                (priority, Model { id, name, context })
+            })
         })
         .collect();
-    rows.sort();
+    rows.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.id.cmp(&b.1.id)));
     rows.into_iter()
         .take(MAX_CODEX_MODELS)
-        .map(|(_, slug)| slug)
+        .map(|(_, model)| model)
         .collect()
+}
+
+/// A name short and plain enough for one row of the picker.
+fn shown_name(name: &str) -> bool {
+    !name.trim().is_empty() && name.len() <= 64 && !name.chars().any(char::is_control)
+}
+
+/// "gpt-6.1-terra" as a person reads it: "GPT-6.1 Terra".
+fn model_name(slug: &str) -> String {
+    let mut parts = slug.split('-');
+    let family = parts.next().unwrap_or_default();
+    let head = if family.eq_ignore_ascii_case("gpt") {
+        "GPT".to_owned()
+    } else {
+        capitalized(family)
+    };
+    let mut words = Vec::new();
+    match parts.next() {
+        Some(version) => words.push(format!("{head}-{version}")),
+        None => words.push(head),
+    }
+    words.extend(parts.map(capitalized));
+    words.join(" ")
+}
+
+fn capitalized(word: &str) -> String {
+    let mut chars = word.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
 }
 
 /// Runs the app with `input` on standard input and returns its output lines.
@@ -571,7 +644,28 @@ mod tests {
             {"slug": "gpt-a", "visibility": "list", "priority": 1},
             {"slug": "bad name", "visibility": "list", "priority": 3},
         ]});
-        assert_eq!(codex_catalog(&catalog), ["gpt-a", "gpt-b"]);
+        let ids: Vec<_> = codex_catalog(&catalog).into_iter().map(|m| m.id).collect();
+        assert_eq!(ids, ["gpt-a", "gpt-b"]);
+    }
+
+    #[test]
+    fn names_codex_models_from_the_catalog_or_their_slug() {
+        let catalog = json!({"models": [
+            {"slug": "gpt-6.1-terra", "visibility": "list", "priority": 1},
+            {"slug": "gpt-6-sol", "visibility": "list", "priority": 2,
+             "display_name": "GPT-6 Sol", "context_window": 272000},
+            {"slug": "gpt-6-astra", "visibility": "list", "priority": 3,
+             "display_name": "bad\nname", "context_window": 0},
+        ]});
+        let listed = codex_catalog(&catalog);
+        let row = |id: &str| listed.iter().find(|m| m.id == id).unwrap().clone();
+        assert_eq!(row("gpt-6.1-terra").name, "GPT-6.1 Terra");
+        assert_eq!(row("gpt-6.1-terra").context, None);
+        assert_eq!(row("gpt-6-sol").name, "GPT-6 Sol");
+        assert_eq!(row("gpt-6-sol").context, Some(272_000));
+        assert_eq!(row("gpt-6-astra").name, "GPT-6 Astra");
+        assert_eq!(row("gpt-6-astra").context, None);
+        assert_eq!(model_name("o5"), "O5");
     }
 
     #[test]

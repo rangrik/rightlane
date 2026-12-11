@@ -138,6 +138,18 @@ async fn work_runs_on_claude_code_and_codex() {
         assert!(ids.contains(&id), "{id} missing from {ids:?}");
     }
     assert!(!ids.iter().any(|id| id.contains("secret")));
+    // The picker shows each model by name, with what it reads.
+    let opus = listed
+        .iter()
+        .find(|entry| entry.model.model == "claude-plan/opus")
+        .unwrap();
+    assert_eq!(opus.display_name, "Claude Opus");
+    assert_eq!(opus.context_window, 200_000);
+    let gpt = listed
+        .iter()
+        .find(|entry| entry.model.model == "chatgpt-plan/gpt-one")
+        .unwrap();
+    assert_eq!(gpt.display_name, "GPT-one");
 
     // A Claude call comes back as a tool call Work can run.
     let (client, model) = work_client(&base, "claude-plan/opus");
