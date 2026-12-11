@@ -123,6 +123,7 @@ mod relaunch;
 mod renderer_recovery;
 mod resource_close;
 mod rightlane;
+mod rightlane_comments;
 mod search_providers;
 mod spaces;
 mod startup_alert;
@@ -2034,6 +2035,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             page_assist::page_styles_all,
             page_assist::page_style_toggle_for,
             page_assist::page_style_remove_for,
+            rightlane_comments::rightlane_comment_selection,
+            rightlane_comments::rightlane_comment_reveal,
             account::account_get,
             account::account_send_code,
             account::account_verify,
@@ -4374,6 +4377,7 @@ fn execute_command_or(
             | "tool.history"
             | "tool.downloads"
             | "tool.bookmarks"
+            | "tool.comments"
             | "extensions.manage"
     ) {
         return if try_emit_to_privileged(app, MAIN_LABEL, EVENT_UI, &id) {
@@ -6610,6 +6614,7 @@ fn build_menu(
         .item(&item("tab.above")?)
         .separator()
         .item(&item("tool.notes")?)
+        .item(&item("tool.comments")?)
         .item(&item("tool.tasks")?)
         .item(&item("tool.time")?)
         .item(&item("tool.history")?)
@@ -8058,6 +8063,8 @@ fn finish_browser_setup(
     }
     #[cfg(feature = "work-product")]
     page_assist::install(app, engine.clone(), store.clone());
+    #[cfg(feature = "work-product")]
+    rightlane_comments::install(engine.clone());
     mini::install(
         app,
         engine.clone(),

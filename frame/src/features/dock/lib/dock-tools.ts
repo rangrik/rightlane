@@ -7,6 +7,7 @@ import {
   Bookmark02Icon,
   Note01Icon,
   BubbleChatIcon,
+  Comment01Icon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/svelte";
 import type { ToolKind } from "$session/tools.svelte";
@@ -17,6 +18,7 @@ import type { ToolKind } from "$session/tools.svelte";
  */
 const PRESENTATION: Record<ToolKind, { icon: IconSvgElement; label: () => string }> = {
   notes: { icon: Note01Icon, label: m.panel_notes },
+  comments: { icon: Comment01Icon, label: m.tool_comments },
   tasks: { icon: CheckListIcon, label: m.panel_tasks },
   time: { icon: HourglassIcon, label: m.panel_time },
   ai: { icon: BubbleChatIcon, label: m.panel_ask_zephium },
@@ -32,7 +34,12 @@ export const toolPresentation = (kind: ToolKind) => PRESENTATION[kind];
  * menu never disagree: first the things you make, then what you keep and what
  * happened. Settings closes the second group as a destination of its own.
  */
-export const SHELF_TOOLS = ["notes", "tasks", "time"] as const satisfies readonly ToolKind[];
+export const SHELF_TOOLS = [
+  "notes",
+  "comments",
+  "tasks",
+  "time",
+] as const satisfies readonly ToolKind[];
 /** Zephium reads the page in front of you, so it leads the things you make, where AI is on and the window is not private. */
 export const ASK_TOOL = "ai" as const satisfies ToolKind;
 export const RECORD_TOOLS = [

@@ -445,6 +445,12 @@ pub const REGISTRY: &[CommandSpec] = &[
         Group::Window,
     ),
     command(
+        "tool.comments",
+        "Comment on Selection",
+        Keys::same("CmdOrCtrl+Shift+A"),
+        Group::Window,
+    ),
+    command(
         "tool.ai",
         "Ask Zephium",
         Keys::same("CmdOrCtrl+E"),
@@ -699,7 +705,7 @@ pub fn feature_of(id: &str) -> Option<&'static str> {
     match id {
         "work.dictate" | "tool.ai" | "mode.choose" => Some("ai"),
         "browser.work" | "mode.work" => Some("work"),
-        "tool.notes" | "browser.notes" | "note.new" => Some("notes"),
+        "tool.notes" | "browser.notes" | "note.new" | "tool.comments" => Some("notes"),
         "tool.tasks" | "browser.tasks" => Some("tasks"),
         "tool.time" | "browser.time" | "settings.focus" => Some("time"),
         id if id.starts_with("work.") => Some("work"),
@@ -1091,7 +1097,7 @@ mod tests {
         assert_eq!(feature_of("tool.ai"), Some("ai"));
         assert_eq!(feature_of("work.pane.close"), Some("work"));
         assert_eq!(feature_of("browser.work"), Some("work"));
-        for id in ["tool.notes", "browser.notes", "note.new"] {
+        for id in ["tool.notes", "browser.notes", "note.new", "tool.comments"] {
             assert_eq!(feature_of(id), Some("notes"));
         }
         for id in ["tool.tasks", "browser.tasks"] {

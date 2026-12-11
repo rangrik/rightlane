@@ -16,6 +16,7 @@ with as few conflicts as possible.
 | Release builds | `.github/workflows/rightlane-release.yml` | No |
 | Weekly upstream sync | `.github/workflows/rightlane-sync-upstream.yml`, last synced commit in `rightlane/UPSTREAM` | No |
 | Work on your Claude and ChatGPT plans | `crates/rightlane-bridge/` and `desktop/src/rightlane.rs` | Three lines, listed below |
+| Comments on page text | `frame/src/features/comments/`, `desktop/src/rightlane_comments.rs` | Small edits, listed below |
 | Code changes for features | Small, focused commits; list each one below | Yes, kept to a minimum |
 
 Rules of thumb:
@@ -48,6 +49,49 @@ To bring sign-in back, set `RIGHTLANE_NO_ACCOUNT` to `false` and revert the othe
 | `desktop/src/lib.rs` | `mod rightlane;` and `rightlane::install();` after `work_models::install(app);` |
 | `desktop/Cargo.toml` | Adds the `rightlane-bridge` dependency |
 | `Cargo.lock` | The `rightlane-bridge` entry. If a sync clashes here, run `cargo update -p rightlane-bridge` |
+
+**Comments.** A Comments side tool for commenting on text you select in a page
+(see below). Nearly all of it is new files; these edits plug it in.
+
+| File | Change |
+| --- | --- |
+| `crates/zephium-ipc/src/lib.rs` | `ToolKind::Comments` |
+| `crates/zephium-core/src/commands.rs` | The `tool.comments` command (⇧⌘A, "Comment on Selection"), in the Notes feature switch, and its test |
+| `desktop/src/lib.rs` | `mod rightlane_comments;`, its two commands in `collect_commands!`, `rightlane_comments::install` after `page_assist::install`, `tool.comments` in the tool dispatch list and the Window menu |
+| `desktop/src/overlay.rs` | `ToolKind::Comments => "tool.comments"` |
+| `frame/src/shared/ipc/bindings.ts` | Generated: `ToolKind` and the two `rightlaneComment*` commands |
+| `frame/src/session/tools.svelte.ts` | `"comments"` tool kind; its shortcut takes the selection instead of closing the tool |
+| `frame/src/features/tools/components/tool-views.ts` | The tool's entry |
+| `frame/src/features/dock/lib/dock-tools.ts`, `frame/src/features/dock/components/ToolShelf.svelte` | Comments on the tool shelf after Notes, shown when Notes is on |
+| `frame/src/domain/preferences/preferences.svelte.ts` | `tool.comments` belongs to Notes, mirroring `feature_of` |
+| `frame/src/domain/resources/tasks.svelte.ts` | `TaskInput.description`, so a task can be created with its text in one step |
+| `frame/architecture.config.js` | The tools feature may load the comments feature |
+| `frame/messages/en.json` | `tool_comments*` and `comments_*` strings, appended at the end |
+| `frame/src/features/dock/tests/ToolShelf.component.test.ts`, `frame/src/app/browser/tests/SidebarLook.component.test.ts` | Expect Comments on the shelf |
+
+## Comments on page text
+
+Select text on a web page and press ⇧⌘A (or open Comments from the tool shelf).
+The passage is attached to the composer; write your thought and press ⌘↩.
+Each page's comments are kept in one Markdown note, "Comments on {page title}",
+in your Notes folder, so they work offline, show up in Notes search, and can be
+edited there. Clicking a passage scrolls the page back to it and highlights it.
+
+- ⌥⌘↩ (Note) adds the passage and your words to the page's running
+  "Highlights from {title}" note instead of saving a comment.
+- ⇧⌘↩ (Task) makes an Inbox task with the passage in its description and a
+  link back to the page.
+- Hover a comment for Make note, Make task, Edit, Copy and Delete. "Select"
+  picks several comments to turn into one note or one task.
+
+Notes are matched by their `Source:` line and title prefix, so keep the
+"Comments on" and "Highlights from" prefixes if you rename them. Reading the
+selection uses the same page reader as Ask, so it is off on sensitive sites
+(banks, health, government) and when AI is turned off in Settings; you can
+still write a comment without a passage there. Files opened from Work open in
+other apps today, so they can't be commented on yet; `SelectionProvider` in
+`frame/src/features/comments/lib/page-source.ts` is the hook for an in-app
+file preview.
 
 ## Work on your Claude and ChatGPT plans
 
