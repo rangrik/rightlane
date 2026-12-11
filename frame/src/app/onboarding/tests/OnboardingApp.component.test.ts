@@ -10,6 +10,7 @@ import type {
   Material,
   WorkLocalServerV1,
   WorkModelsV1,
+  WorkMoreModelsV1,
 } from "$shared/ipc/bindings";
 import { browserImport, type ImportAdapter, type ImportJob } from "$domain/browser-import";
 import { fakeTabs } from "./onboarding-tabs.svelte";
@@ -25,6 +26,9 @@ const native = vi.hoisted(() => ({
   modelFailure: null as "fault" | "invoke" | null,
   material: "none" as Material,
   discovery: null as Promise<WorkLocalServerV1[]> | null,
+  plans: [] as string[],
+  lead: null as string | null,
+  account: true,
 }));
 vi.mock("$shared/ipc/bindings", async () => {
   const { mockBindings } = await import("$shared/testing/bindings");
@@ -47,12 +51,25 @@ vi.mock("$shared/ipc/bindings", async () => {
     },
     accountGet: async () =>
       ({
-        account: { available: true, hosted_models: true, signed_in: false },
+        account: { available: native.account, hosted_models: true, signed_in: false },
         fault: null,
         retry_after: null,
       }) as unknown as AccountReplyV1,
     workLocalServers: async () =>
       native.discovery ?? [{ kind: "ollama", base: "http://localhost:11434/v1", models: 3 }],
+    workMoreModels: async () =>
+      ({
+        provider: "compatible",
+        entries: native.plans.map((model) => ({
+          id: `compatible/${model}`,
+          model: { provider: "compatible", wire: "chat_completions", model },
+        })),
+        fault: null,
+      }) as unknown as WorkMoreModelsV1,
+    workChooseModel: async (_profile: string, role: string, id: string | null) => {
+      if (role === "lead") native.lead = id;
+      return { fault: null } as unknown as WorkModelsV1;
+    },
     workSetModelEndpoint: async (_profile: string, base: string | null) => {
       native.endpoint = base;
       if (native.modelFailure === "invoke") throw new Error("unavailable");
@@ -137,6 +154,9 @@ beforeEach(async () => {
   native.opens = true;
   native.modelFailure = null;
   native.discovery = null;
+  native.plans = [];
+  native.lead = null;
+  native.account = true;
   native.material = "none";
   fakeTabs.reset();
   browserImport.provide(importer);
@@ -459,3 +479,23 @@ for (const result of ["found", "empty", "failed"] as const) {
     }
   });
 }
+
+test("your Claude or ChatGPT plan comes first and leads Work", { timeout: 30_000 }, async () => {
+  // Right Lane starts no account service, so no sign-in card is offered.
+  native.account = false;
+  native.plans = ["chatgpt-plan/gpt-x", "claude-plan/sonnet", "claude-plan/opus"];
+  render(OnboardingApp);
+  await formed();
+  await page.getByRole("button", { name: /Get started/u }).click();
+  for (let step = 0; step < 4; step++) await next();
+  const radios = page.getByRole("radio");
+  await expect.element(radios.first()).toHaveAccessibleName(/Your Claude or ChatGPT plan/u);
+  await expect.element(page.getByText("Claude Code and Codex are ready")).toBeVisible();
+  await expect.element(page.getByText(/Ready with one sign-in/u)).not.toBeInTheDocument();
+  await page.getByRole("radio", { name: /Your Claude or ChatGPT plan/u }).click();
+  await next();
+  await page.getByRole("button", { name: /Start browsing/u }).click();
+  await expect.poll(() => native.finished, { timeout: 4000 }).toBe(1);
+  expect(native.lead).toBe("compatible/claude-plan/opus");
+  expect(native.endpoint).toBeNull();
+});
