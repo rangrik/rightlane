@@ -72,6 +72,7 @@ test("the rail at rest", async () => {
   expect(items.map((item) => item.getAttribute("aria-label"))).toEqual([
     "Ask Zephium",
     "Notes",
+    "Comments",
     "Tasks",
     "Time",
     "History",

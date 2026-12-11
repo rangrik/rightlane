@@ -211,7 +211,6 @@ mod platform {
 
     pub(super) fn read(service: &str) -> Result<LeadSecret, LeadKeyError> {
         let _turn = turn()?;
-        let service = &service.replacen("app.zephium.", "app.rightlane.", 1); // Right Lane
         match read_once(service) {
             Err(LeadKeyError::Inaccessible) => {
                 std::thread::sleep(std::time::Duration::from_millis(40));
@@ -222,6 +221,7 @@ mod platform {
     }
 
     fn read_once(service: &str) -> Result<LeadSecret, LeadKeyError> {
+        let service = &service.replacen("app.zephium.", "app.rightlane.", 1); // Right Lane
         let keychain = login()?;
         let (password, _item) = find_generic_password(Some(&[keychain]), service, ACCOUNT)
             .map_err(|error| {

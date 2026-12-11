@@ -123,6 +123,7 @@ mod relaunch;
 mod renderer_recovery;
 mod resource_close;
 mod rightlane;
+mod rightlane_comments;
 mod search_providers;
 mod spaces;
 mod startup_alert;
@@ -2034,6 +2035,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             page_assist::page_styles_all,
             page_assist::page_style_toggle_for,
             page_assist::page_style_remove_for,
+            rightlane_comments::rightlane_comment_selection,
+            rightlane_comments::rightlane_comment_reveal,
             account::account_get,
             account::account_send_code,
             account::account_verify,
@@ -4374,6 +4377,7 @@ fn execute_command_or(
             | "tool.history"
             | "tool.downloads"
             | "tool.bookmarks"
+            | "tool.comments"
             | "extensions.manage"
     ) {
         return if try_emit_to_privileged(app, MAIN_LABEL, EVENT_UI, &id) {
@@ -6609,7 +6613,11 @@ fn build_menu(
         .item(&item("tab.below")?)
         .item(&item("tab.above")?)
         .separator()
+        // Right Lane: Ask is in the menu bar so its key outranks an
+        // extension's own Cmd+E (Claude's), which only menu keys do.
+        .item(&item("tool.ai")?)
         .item(&item("tool.notes")?)
+        .item(&item("tool.comments")?)
         .item(&item("tool.tasks")?)
         .item(&item("tool.time")?)
         .item(&item("tool.history")?)
@@ -8058,6 +8066,8 @@ fn finish_browser_setup(
     }
     #[cfg(feature = "work-product")]
     page_assist::install(app, engine.clone(), store.clone());
+    #[cfg(feature = "work-product")]
+    rightlane_comments::install(engine.clone());
     mini::install(
         app,
         engine.clone(),
@@ -8651,7 +8661,19 @@ pub fn run() {
         let _ = app.run_on_main_thread(move || renderer_recovery::failed(&target, &label, false));
     });
     let app = builder
-        .invoke_handler(specta.invoke_handler())
+        .invoke_handler({
+            // Right Lane: our commands sit beside the generated bindings, so
+            // upstream's `bindings.ts` never changes. See `rightlane/README.md`.
+            let generated = specta.invoke_handler();
+            let rightlane = media::rightlane_previews::handler();
+            move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
+                if invoke.message.command().starts_with("rightlane_") {
+                    rightlane(invoke)
+                } else {
+                    generated(invoke)
+                }
+            }
+        })
         // This state must predate the setup hook: every environmental failure
         // is contained inside that native Ready callback and converted into a
         // correlated event-loop exit instead of escaping as Tauri's panic.
@@ -9364,6 +9386,7 @@ mod tests {
             .collect();
         assert_eq!(pane, super::WORK_PANE_MENU_COMMAND_IDS);
         for id in [
+            "tool.ai",
             "tool.notes",
             "tool.tasks",
             "tool.time",

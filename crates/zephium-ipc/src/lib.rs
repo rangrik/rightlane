@@ -680,6 +680,7 @@ pub enum ToolKind {
     Downloads,
     Bookmarks,
     Time,
+    Comments,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]

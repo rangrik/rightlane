@@ -1,0 +1,14 @@
+[package]
+name = "rightlane-previews"
+description = "Right Lane: small previews of files on Work cards: a PDF's first page, the first lines of a text file."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+image = { version = "=0.25.10", default-features = false, features = ["jpeg"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-foundation = "=0.3.2"
+objc2-core-graphics = "=0.3.2"

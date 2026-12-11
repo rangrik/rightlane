@@ -4468,6 +4468,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rightlane-previews"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+]
+
+[[package]]
 name = "ring"
 version = "0.17.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7788,6 +7797,7 @@ dependencies = [
  "rfd 0.18.0",
  "rightlane-bridge",
  "rightlane-keychain",
+ "rightlane-previews",
  "serde",
  "serde_json",
  "specta",

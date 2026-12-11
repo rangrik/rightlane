@@ -709,6 +709,9 @@ impl Shell {
                 let bytes = self.read_tab_preview(window, tab, revision);
                 let _ = done.send(bytes);
             }
+            Command::RightlaneWorkTabPreview { tab, done } => {
+                let _ = done.send(self.rightlane_work_tab_preview(tab));
+            }
             Command::WorkDocument(submission) => self.work_document(submission),
             Command::WorkEnvironmentChanged(change) => {
                 if self.windows.focused().is_some_and(|window| {

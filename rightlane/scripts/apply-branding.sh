@@ -53,5 +53,12 @@ for file in desktop/src/lib.rs desktop/src/help.rs; do
 done
 [[ "${changed}" -gt 0 ]] || warn "No native menu labels matched. Upstream may have moved them; the menus still say Zephium."
 
+# 4b. Command names the keyboard shortcuts list and command search show as
+#     written in Rust ("Ask Zephium" has no translated name in the frame).
+before="$(grep -c '"Ask Zephium"' crates/zephium-core/src/commands.rs || true)"
+sed -i.bak "s/\"Ask Zephium\"/\"Ask ${NAME}\"/" crates/zephium-core/src/commands.rs \
+  && rm crates/zephium-core/src/commands.rs.bak
+[[ "${before}" -gt 0 ]] || warn "The Ask command's name moved upstream; Settings > Shortcuts still says Ask Zephium."
+
 left="$(jq -r '[.. | strings | select(test("Zephium"))] | length' frame/messages/en.json)"
 echo "Right Lane branding applied: ${changed} menu labels, ${left} English strings still mention Zephium."

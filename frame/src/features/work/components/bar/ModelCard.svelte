@@ -16,6 +16,7 @@
   import ProviderMark from "$shared/ui/ProviderMark";
   import * as m from "$shared/i18n/messages";
   import { ArrowDown01Icon } from "../../lib/icons";
+  import { planLine, planOf } from "../../lib/rightlane-plans";
   import ModelEffort from "./ModelEffort.svelte";
   import ModelEffortMark from "./ModelEffortMark.svelte";
   import "$shared/ui/Button/control.css";
@@ -53,6 +54,8 @@
   /** What the model is like, then only what limits it. */
   const character = $derived.by(() => {
     const { entry, tier } = subject;
+    const plan = planLine(entry);
+    if (plan) return plan;
     const words: string[] = [];
     if (tier) words.push(CHARACTERS[tier]());
     else if (entry.model.provider === "compatible") words.push(m.model_character_own());
@@ -95,7 +98,10 @@
   <div class="face model" inert={expanded}>
     {#key subject.entry.id}<div class="identity" aria-hidden="true">
         <span class="tile ui-shine"
-          ><ProviderMark provider={subject.entry.model.provider} size={20} /></span
+          ><ProviderMark
+            provider={planOf(subject.entry)?.mark ?? subject.entry.model.provider}
+            size={20}
+          /></span
         >
         <span class="who">
           <span class="name" title={price}>{name}</span>
@@ -117,7 +123,7 @@
         <span class="pill-label" data-level={subject.effort}>{effortName(subject.effort)}</span>
         <span class="pill-chevron"><Icon icon={ArrowDown01Icon} size={12} strokeWidth={2.2} /></span
         >
-      </button>{:else}<span class="fixed">{m.model_effort_fixed()}</span>{/if}
+      </button>{:else}<span class="pace">{m.model_effort_fixed()}</span>{/if}
   </div>
   <div
     class="face effort"
@@ -262,7 +268,8 @@
     opacity: 0.7;
   }
 
-  .fixed {
+  /* Not "fixed": Tailwind reads that class as position: fixed and pins the words over the tile. */
+  .pace {
     flex: none;
     padding-inline: 4px;
     color: var(--color-faint);

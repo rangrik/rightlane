@@ -13,6 +13,9 @@ use zephium_ipc::MediaImportV1;
 
 pub(crate) const SCHEME: &str = "zephium-media";
 
+// Right Lane: previews of tabs and files on Work cards.
+pub(crate) mod rightlane_previews;
+
 /// Blob paths for the custom scheme; bytes are admitted only through the
 /// store actor.
 pub(crate) struct MediaBlobs(pub(crate) zephium_store::MediaStore);
@@ -169,9 +172,11 @@ pub(crate) async fn media_open(
     if !path.is_file() {
         return Ok(false);
     }
-    let opened = tokio::task::spawn_blocking(move || open_with_os(&path))
-        .await
-        .unwrap_or(false);
+    let opened = tokio::task::spawn_blocking(move || {
+        super::rightlane::open_file::open(&path, &asset, open_with_os)
+    })
+    .await
+    .unwrap_or(false);
     Ok(opened)
 }
 

@@ -342,9 +342,25 @@ fn row_entry(
                 true,
             )
         }
-        WorkModelProvider::DeepSeek | WorkModelProvider::Compatible => {
+        WorkModelProvider::DeepSeek => {
             let id = text("id")?;
             (id.to_owned(), id.to_owned(), None, None, false, true)
+        }
+        // A server may name its models and give their context, as
+        // OpenRouter does; a missing or unusable name falls back to the id.
+        WorkModelProvider::Compatible => {
+            let id = text("id")?;
+            (
+                id.to_owned(),
+                text("name")
+                    .filter(|name| valid_text(name, 96))
+                    .unwrap_or(id)
+                    .to_owned(),
+                number(row.get("context_length")),
+                None,
+                false,
+                true,
+            )
         }
         WorkModelProvider::XAi
         | WorkModelProvider::Mistral
@@ -663,5 +679,25 @@ mod tests {
         let price = listed[0].price.as_ref().unwrap();
         assert_eq!((price.input, price.output), (600_000, 2_500_000));
         assert!(!listed[0].roles.contains(&WorkModelRole::Page));
+    }
+
+    #[test]
+    fn custom_servers_may_name_their_models_and_give_their_context() {
+        let server = LeadTarget::compatible("http://127.0.0.1:47821/v1").unwrap();
+        let listed = parse_list(
+            &server,
+            &json!({"data": [
+                {"id": "claude-plan/opus", "name": "Claude Opus", "context_length": 200000},
+                {"id": "plain-model"},
+                {"id": "odd-name", "name": "line\nbreak", "context_length": -4},
+            ]}),
+        );
+        let by_id = |id: &str| listed.iter().find(|e| e.model.model == id).unwrap();
+        assert_eq!(by_id("claude-plan/opus").display_name, "Claude Opus");
+        assert_eq!(by_id("claude-plan/opus").context_window, 200_000);
+        assert_eq!(by_id("plain-model").display_name, "plain-model");
+        assert_eq!(by_id("plain-model").context_window, 128_000);
+        assert_eq!(by_id("odd-name").display_name, "odd-name");
+        assert_eq!(by_id("odd-name").context_window, 128_000);
     }
 }

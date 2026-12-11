@@ -16,7 +16,11 @@ with as few conflicts as possible.
 | Release builds | `.github/workflows/rightlane-release.yml` | No |
 | Weekly upstream sync | `.github/workflows/rightlane-sync-upstream.yml`, last synced commit in `rightlane/UPSTREAM` | No |
 | Work on your Claude and ChatGPT plans | `crates/rightlane-bridge/` and `desktop/src/rightlane.rs` | Three lines, listed below |
+| Arc-style sidebar (Essentials on top, spaces at the foot) | `RightLaneEssentials.svelte`, `RightLaneSpaceStrip.svelte` | Two files, listed below |
 | Keychain items named Right Lane, not Zephium | `crates/rightlane-keychain/` and `desktop/src/rightlane.rs` | Seven lines, listed below |
+| Comments on page text | `frame/src/features/comments/`, `desktop/src/rightlane_comments.rs` | Small edits, listed below |
+
+| Previews on Work cards for tabs and imported files | `crates/rightlane-previews/`, `desktop/src/media/rightlane_previews.rs`, `crates/zephium-app/src/shell/tab_previews/rightlane_work.rs`, `frame/src/shared/ipc/rightlane.ts`, `frame/src/features/work/lib/rightlane-previews.ts`, `frame/src/features/work/components/cards/rightlane/` | Small edits, listed below |
 | Code changes for features | Small, focused commits; list each one below | Yes, kept to a minimum |
 
 Rules of thumb:
@@ -50,6 +54,22 @@ To bring sign-in back, set `RIGHTLANE_NO_ACCOUNT` to `false` and revert the othe
 | `desktop/Cargo.toml` | Adds the `rightlane-bridge` dependency |
 | `Cargo.lock` | The `rightlane-bridge` entry. If a sync clashes here, run `cargo update -p rightlane-bridge` |
 
+**Arc-style sidebar.** Kept sites (Essentials) sit at the top of the full-width
+column, under the address field, and the spaces are a row of marks at its foot
+beside the profile button, with a "+" for a new space. Right-click the current
+space to edit it. The compact rail, Work and private windows keep Zephium's layout.
+Our own files: `frame/src/app/browser/RightLaneEssentials.svelte` and
+`frame/src/features/tabs/components/RightLaneSpaceStrip.svelte` (with its test in
+`frame/src/features/tabs/tests/`).
+
+| File | Change |
+| --- | --- |
+| `frame/src/app/browser/Shell.svelte` | Two imports, the `arcSidebar` flag, `RightLaneEssentials` above `SidebarBody`, and an `{:else if arcSidebar}` dock that holds the space strip. Upstream's own dock is left untouched below it |
+| `frame/src/features/tabs/index.ts` | Exports `RightLaneSpaceStrip` |
+| `frame/src/app/browser/tests/Shell.component.test.ts` | The Essentials activation test walks the one top grid instead of the dock row and stack |
+
+To go back to Zephium's layout, set `arcSidebar` to `false` in `Shell.svelte`.
+
 **Plans in onboarding.** The AI step offers "Your Claude or ChatGPT plan"
 first; choosing it makes the plan's model (Claude Opus when Claude Code is
 signed in) lead Work. Its logic and English text live in
@@ -62,6 +82,15 @@ signed in) lead Work. Its logic and English text live in
 | `frame/src/features/onboarding/components/Onboarding.svelte` | Passes the profile and plans, and chooses the lead model on finish |
 | `frame/src/app/onboarding/tests/OnboardingApp.component.test.ts` | Mocks for plan models, and a test for the plan choice |
 
+**CI in a SHA-256 repo.** Upstream's provenance checks compare vendored files
+to SHA-1 Git blob IDs. `xtask/src/rightlane_git.rs` runs `git hash-object`
+from outside the repository so it always hashes with SHA-1.
+
+| File | Change |
+| --- | --- |
+| `xtask/src/main.rs` | `mod rightlane_git;`, and the Tauri fixture check hashes through it |
+| `xtask/src/adblock_provenance.rs` | `git_blob` hashes through `rightlane_git` |
+
 **Keychain names.** Model keys and connection secrets are saved in the login
 Keychain as `app.rightlane.agent-provider.*` and `app.rightlane.connection.*`
 instead of `app.zephium.*`, so macOS prompts name Right Lane. On launch, the
@@ -72,12 +101,111 @@ A test in `crates/rightlane-keychain` fails if a sync brings a Zephium name back
 
 | File | Change |
 | --- | --- |
-| `crates/zephium-agentic/src/provider_transport/lead/keys.rs` | One line at the top of each macOS `read`, `write`, `delete` and `present` maps `app.zephium.` to `app.rightlane.` |
+| `crates/zephium-agentic/src/provider_transport/lead/keys.rs` | One line at the top of the macOS `read_once`, `write`, `delete` and `present` maps `app.zephium.` to `app.rightlane.` (not in `read`, whose 40 ms retry upstream's boundary check compares word for word) |
 | `crates/zephium-agentic/src/provider_transport.rs` | `MACOS_OPENAI_KEYCHAIN_SERVICE` and `MACOS_TYPESAFE_KEYCHAIN_SERVICE` use `app.rightlane.` |
 | `crates/zephium-mcp/src/keychain.rs` | The macOS connection service name uses `app.rightlane.connection.` |
 | `desktop/Cargo.toml`, `Cargo.lock` | The `rightlane-keychain` dependency. If a sync clashes in the lock, run `cargo update -p rightlane-keychain` |
 
 Windows keeps Zephium's names, because its credential store only accepts them.
+
+**Open files from Work.** Upstream stores each Media & Files item under its
+digest with no extension and hands that path to the OS, so "Open file" on a
+PDF or Markdown note does nothing on a Mac. We open a copy under the file's
+own name instead (only for known document and picture types, so nothing
+becomes runnable), kept a week in `$TMPDIR/Right Lane Files`. Text that no
+app claims, such as Markdown on a stock Mac, opens in the default text editor.
+The logic lives in `desktop/src/rightlane/open_file.rs`.
+
+| File | Change |
+| --- | --- |
+| `desktop/src/media.rs` | `media_open` calls `rightlane::open_file::open` with upstream's `open_with_os` |
+
+**Plan models in the picker.** The bridge names each model and gives its
+context; Work shows the plans under their own headings.
+
+| File | Change |
+| --- | --- |
+| `crates/zephium-agentic/src/provider_transport/lead/listing.rs` | A custom server's `name` and `context_length` are read (the id stands in when they are missing), plus a test |
+| `frame/src/features/work/components/bar/ModelPicker.svelte` | Rows of a custom server are split by `byPlan` from `frame/src/features/work/lib/rightlane-plans.ts`, each plan under a heading; the chip shows the plan's mark |
+| `frame/src/features/work/components/bar/ModelCard.svelte` | The card says "Claude plan · 200K context" for a plan model, with its mark. Also fixes an upstream bug: the "Its own pace" note used the class `fixed`, which Tailwind turns into `position: fixed`, so it sat over the tile |
+
+The look test `frame/src/features/work/tests/PlanPickerLook.component.test.ts` is ours too.
+
+**Ask on Cmd+E.** An extension may claim Cmd+E for itself (Claude's does),
+and only shortcuts in the menu bar outrank an extension's.
+
+| File | Change |
+| --- | --- |
+| `desktop/src/lib.rs` | "Ask Zephium" (`tool.ai`) is in the Window menu, above Notes, and the menu test expects it |
+
+`apply-branding.sh` renames that command to "Ask Right Lane" at build time.
+
+**Comments.** A Comments side tool for commenting on text you select in a page
+(see below). Nearly all of it is new files; these edits plug it in.
+
+| File | Change |
+| --- | --- |
+| `crates/zephium-ipc/src/lib.rs` | `ToolKind::Comments` |
+| `crates/zephium-core/src/commands.rs` | The `tool.comments` command (⇧⌘A, "Comment on Selection"), in the Notes feature switch, and its test |
+| `desktop/src/lib.rs` | `mod rightlane_comments;`, its two commands in `collect_commands!`, `rightlane_comments::install` after `page_assist::install`, `tool.comments` in the tool dispatch list and the Window menu |
+| `desktop/src/overlay.rs` | `ToolKind::Comments => "tool.comments"` |
+| `frame/src/shared/ipc/bindings.ts` | Generated: `ToolKind` and the two `rightlaneComment*` commands |
+| `frame/src/session/tools.svelte.ts` | `"comments"` tool kind; its shortcut takes the selection instead of closing the tool |
+| `frame/src/features/tools/components/tool-views.ts` | The tool's entry |
+| `frame/src/features/dock/lib/dock-tools.ts`, `frame/src/features/dock/components/ToolShelf.svelte` | Comments on the tool shelf after Notes, shown when Notes is on |
+| `frame/src/domain/preferences/preferences.svelte.ts` | `tool.comments` belongs to Notes, mirroring `feature_of` |
+| `frame/src/domain/resources/tasks.svelte.ts` | `TaskInput.description`, so a task can be created with its text in one step |
+| `frame/architecture.config.js` | The tools feature may load the comments feature |
+| `frame/messages/en.json` | `tool_comments*` and `comments_*` strings, appended at the end |
+| `frame/src/features/dock/tests/ToolShelf.component.test.ts`, `frame/src/app/browser/tests/SidebarLook.component.test.ts` | Expect Comments on the shelf |
+
+## Comments on page text
+
+Select text on a web page and press ⇧⌘A (or open Comments from the tool shelf).
+The passage is attached to the composer; write your thought and press ⌘↩.
+Each page's comments are kept in one Markdown note, "Comments on {page title}",
+in your Notes folder, so they work offline, show up in Notes search, and can be
+edited there. Clicking a passage scrolls the page back to it and highlights it.
+
+- ⌥⌘↩ (Note) adds the passage and your words to the page's running
+  "Highlights from {title}" note instead of saving a comment.
+- ⇧⌘↩ (Task) makes an Inbox task with the passage in its description and a
+  link back to the page.
+- Hover a comment for Make note, Make task, Edit, Copy and Delete. "Select"
+  picks several comments to turn into one note or one task.
+
+Notes are matched by their `Source:` line and title prefix, so keep the
+"Comments on" and "Highlights from" prefixes if you rename them. Reading the
+selection uses the same page reader as Ask, so it is off on sensitive sites
+(banks, health, government) and when AI is turned off in Settings; you can
+still write a comment without a passage there. Files opened from Work open in
+other apps today, so they can't be commented on yet; `SelectionProvider` in
+`frame/src/features/comments/lib/page-source.ts` is the hook for an in-app
+file preview.
+
+**Previews on Work cards.** A tab added to Work shows the page as the browser
+last drew it, refreshed while the card is on screen. It reuses the tab
+switcher's bounded capture and in-memory cache, only for tabs in the focused
+window's profile and space, and nothing is written to disk. An imported PDF
+shows its first page (drawn by macOS's PDF renderer, kept in the media
+thumbnail cache); a Markdown or text file shows its first lines; anything else
+shows its type on a plate. Our two commands (`rightlane_work_tab_preview`,
+`rightlane_media_preview`) are routed beside the generated bindings, so
+`bindings.ts` never changes. Windows has no PDF picture and keeps the plate.
+
+| File | Change |
+| --- | --- |
+| `crates/zephium-app/src/api.rs` | Adds `Command::RightlaneWorkTabPreview` |
+| `crates/zephium-app/src/shell/mod.rs` | Handles that command |
+| `crates/zephium-app/src/shell/tab_previews.rs` | `mod rightlane_work;` |
+| `desktop/src/media.rs` | `pub(crate) mod rightlane_previews;` |
+| `desktop/src/lib.rs` | Routes `rightlane_*` commands to our handler, the rest to the generated one |
+| `desktop/Cargo.toml`, `Cargo.lock` | The `rightlane-previews` dependency |
+| `frame/src/features/work/lib/canvas-model.ts` | `rightlane?: { tab?; resource? }` on `CanvasItem` |
+| `frame/src/features/work/lib/project-environment.ts` | Sets it for tab and file cards |
+| `frame/src/features/work/lib/card-size.ts` | Tab cards are tall enough for their page |
+| `frame/src/features/work/components/cards/TabCard.svelte` | Shows `TabPreview` as the hero |
+| `frame/src/features/work/components/cards/MediaCard.svelte` | Wraps the file body in `FilePreview` |
 
 ## Work on your Claude and ChatGPT plans
 
@@ -92,10 +220,10 @@ treats it like Ollama or LM Studio. Each model call runs `claude -p` or
 `codex exec` once, with their own tools, MCP servers and sessions turned off,
 and turns the answer back into text and tool calls for Work.
 
-Models appear in the picker as `claude-plan/opus`, `claude-plan/sonnet`,
-`claude-plan/fable`, `claude-plan/haiku` and `chatgpt-plan/<model>` (the models
-Codex lists for your plan). An app that is not installed or not signed in is
-left out. To set it up once:
+Models appear in the picker under "Claude subscription" (Claude Fable, Opus,
+Sonnet and Haiku) and "ChatGPT subscription" (the models Codex lists for your
+plan, newest first). Behind the names, their ids are `claude-plan/<alias>` and
+`chatgpt-plan/<model>`. An app that is not installed or not signed in is left out. To set it up once:
 
 ```
 npm install -g @anthropic-ai/claude-code @openai/codex   # or their own installers

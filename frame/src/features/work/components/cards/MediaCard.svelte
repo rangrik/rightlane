@@ -2,6 +2,7 @@
   import { getContext } from "svelte";
   import { mediaSize, mediaUrl } from "$domain/resources";
   import CardFrame from "./CardFrame.svelte";
+  import FilePreview from "./rightlane/FilePreview.svelte";
   import { canvasFar } from "../../lib/canvas-context";
   import { File01Icon, Image01Icon, Pdf01Icon } from "../../lib/icons";
   import type { CanvasItem } from "../../lib/canvas-model";
@@ -41,10 +42,12 @@
       />
     </div>
   {:else if asset}
-    <div class="file">
-      <span class="meta">{asset.mime}</span>
-      {#if failed}<span class="missing">{m.work_media_missing()}</span>{/if}
-    </div>
+    <FilePreview {item} resource={item.rightlane?.resource ?? ""}>
+      <div class="file">
+        <span class="meta">{asset.mime}</span>
+        {#if failed}<span class="missing">{m.work_media_missing()}</span>{/if}
+      </div>
+    </FilePreview>
   {/if}
   {#snippet footer()}
     <span>{item.status}</span>

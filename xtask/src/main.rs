@@ -20,6 +20,7 @@ mod map_try;
 mod page_assist_boundary;
 mod page_reader_boundary;
 mod password_manager_qa;
+mod rightlane_git;
 mod updater_sign;
 mod webext_suite;
 mod work_composition_boundary;
@@ -427,9 +428,8 @@ fn check_tauri_fixture_blobs(repository: &std::path::Path) {
             eprintln!("Tauri fixture {} is not a regular file", path.display());
             exit(1);
         }
-        let output = Command::new("git")
-            .arg("hash-object")
-            .arg(&path)
+        let output = rightlane_git::sha1_hash_object()
+            .arg(rightlane_git::absolute(&path))
             .output()
             .unwrap_or_else(|error| {
                 eprintln!("cannot hash {}: {error}", path.display());
