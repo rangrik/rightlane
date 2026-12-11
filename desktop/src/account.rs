@@ -392,9 +392,17 @@ fn device_label(app: &tauri::AppHandle) -> String {
     format!("Zephium {} · {system}", app.package_info().version)
 }
 
+/// Right Lane has no sign-in. With the service left uninstalled the account
+/// reads as unavailable, so every sign-in surface stays hidden, Zephium's
+/// hosted models are not offered and no account server or vault is touched.
+const RIGHTLANE_NO_ACCOUNT: bool = true;
+
 /// Creates the account service after the app store exists. A session left in
 /// the vault is refreshed in the background.
 pub(crate) fn install(app: &tauri::AppHandle) {
+    if RIGHTLANE_NO_ACCOUNT {
+        return;
+    }
     let service = match Service::new(
         Arc::new(AppSettings),
         Arc::new(SystemVault),
