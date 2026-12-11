@@ -31,13 +31,15 @@ it("finds the agent destinations without exposing unimplemented controls", async
   );
 });
 
-it("offers Account through the identity card and search, outside the groups", async () => {
-  const { groups, sections, searchSettings } = await import("../lib/settings-model");
+// Right Lane has no sign-in: Account stays out of the groups and out of search.
+it("never offers Account, in the groups or in search", async () => {
+  const { groups, sections, searchSettings, shownSections } = await import("../lib/settings-model");
   const account = sections.find((section) => String(section.id) === "account");
   expect(account).toBeDefined();
   expect(groups.some((group) => String(group.id) === account!.group)).toBe(false);
+  expect(shownSections().some((section) => String(section.id) === "account")).toBe(false);
   expect(searchSettings("account").some((result) => String(result.section) === "account")).toBe(
-    true,
+    false,
   );
 });
 
