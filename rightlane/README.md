@@ -48,6 +48,18 @@ To bring sign-in back, set `RIGHTLANE_NO_ACCOUNT` to `false` and revert the othe
 | `desktop/Cargo.toml` | Adds the `rightlane-bridge` dependency |
 | `Cargo.lock` | The `rightlane-bridge` entry. If a sync clashes here, run `cargo update -p rightlane-bridge` |
 
+**Plans in onboarding.** The AI step offers "Your Claude or ChatGPT plan"
+first; choosing it makes the plan's model (Claude Opus when Claude Code is
+signed in) lead Work. Its logic and English text live in
+`frame/src/features/onboarding/lib/plans.ts`.
+
+| File | Change |
+| --- | --- |
+| `frame/src/features/onboarding/lib/minds.ts` | Adds `"plan"` to `Mind` |
+| `frame/src/features/onboarding/components/steps/Models.svelte` | Looks for plan models and lists the plan card first |
+| `frame/src/features/onboarding/components/Onboarding.svelte` | Passes the profile and plans, and chooses the lead model on finish |
+| `frame/src/app/onboarding/tests/OnboardingApp.component.test.ts` | Mocks for plan models, and a test for the plan choice |
+
 ## Work on your Claude and ChatGPT plans
 
 Work can run on the Claude and ChatGPT plans you already pay for, through the

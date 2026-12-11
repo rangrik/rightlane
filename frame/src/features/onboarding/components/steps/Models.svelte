@@ -1,23 +1,29 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { CpuIcon, Key01Icon } from "@hugeicons/core-free-icons";
+  import { CpuIcon, Key01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
   import type { IconSvgElement } from "@hugeicons/svelte";
   import * as m from "$shared/i18n/messages";
   import { commands, type WorkLocalServerV1 } from "$shared/ipc/bindings";
   import Icon from "$shared/ui/Icon";
   import ZephiumTile from "$shared/ui/ZephiumTile";
   import type { Mind } from "../../lib/minds";
+  import { findPlans, PLAN_TEXT, plansFound, type PlanModel } from "../../lib/plans";
 
   let {
     mind = $bindable(null),
     server = $bindable(null),
     discovering = $bindable(true),
+    profile = null,
+    plans = $bindable([]),
     onsubmit,
   }: {
     mind?: Mind | null;
     /** A model server already running here, connected if chosen. */
     server?: WorkLocalServerV1 | null;
     discovering?: boolean;
+    /** Right Lane: the profile whose models are read, and its plan models. */
+    profile?: string | null;
+    plans?: PlanModel[];
     onsubmit: () => void;
   } = $props();
 
@@ -32,6 +38,10 @@
         if (live) hosted = account.available && account.hosted_models !== false;
       })
       .catch(() => {});
+    if (profile)
+      void findPlans(profile, { alive: () => live }).then((found) => {
+        if (live) plans = found;
+      });
     if (!discovering) discovering = true;
     // Asks only this computer's own ports.
     void Promise.resolve()
@@ -59,6 +69,14 @@
 
   const options = $derived.by(() => {
     const list: Option[] = [];
+    const ready = plansFound(plans);
+    list.push({
+      id: "plan",
+      icon: SparklesIcon,
+      title: PLAN_TEXT.title,
+      body: ready ? PLAN_TEXT.body : PLAN_TEXT.missing,
+      found: ready,
+    });
     if (hosted)
       list.push({
         id: "zephium",
