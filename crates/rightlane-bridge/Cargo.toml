@@ -1,0 +1,19 @@
+[package]
+name = "rightlane-bridge"
+description = "Right Lane: runs Work on the person's own Claude and ChatGPT plans through their signed-in Claude Code and Codex apps."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+base64.workspace = true
+tracing.workspace = true
+tokio = { workspace = true, features = ["net", "io-util", "process", "time"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["net", "io-util", "process", "time", "rt-multi-thread", "macros"] }
+zephium-agentic = { workspace = true, features = ["provider-transport"] }
+zephium-core.workspace = true
