@@ -152,6 +152,8 @@ export type CanvasItem = {
   media?: { profile: string; asset: MediaAssetV1 };
   /** An admitted image related to this element, shown as its picture. */
   image?: WorkPicture;
+  /** Right Lane: what its card previews: the tab it stands for, the stored file it holds. */
+  rightlane?: { tab?: string; resource?: string };
 };
 /** A part's row head as the canvas shows it. */
 export type PartView = {

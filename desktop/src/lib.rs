@@ -8651,7 +8651,19 @@ pub fn run() {
         let _ = app.run_on_main_thread(move || renderer_recovery::failed(&target, &label, false));
     });
     let app = builder
-        .invoke_handler(specta.invoke_handler())
+        .invoke_handler({
+            // Right Lane: our commands sit beside the generated bindings, so
+            // upstream's `bindings.ts` never changes. See `rightlane/README.md`.
+            let generated = specta.invoke_handler();
+            let rightlane = media::rightlane_previews::handler();
+            move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
+                if invoke.message.command().starts_with("rightlane_") {
+                    rightlane(invoke)
+                } else {
+                    generated(invoke)
+                }
+            }
+        })
         // This state must predate the setup hook: every environmental failure
         // is contained inside that native Ready callback and converted into a
         // correlated event-loop exit instead of escaping as Tauri's panic.

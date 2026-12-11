@@ -1,4 +1,6 @@
 use super::*;
+// Right Lane: tab pictures for Work cards.
+mod rightlane_work;
 use std::collections::{HashMap, VecDeque};
 use std::time::{Duration, Instant};
 
