@@ -4,6 +4,7 @@
   import HostGlyph from "./HostGlyph.svelte";
   import { displayHost } from "$shared/ui/data/Artifact";
   import PlayMark from "../objects/PlayMark.svelte";
+  import TabPreview from "./rightlane/TabPreview.svelte";
   import type { CanvasItem } from "../../lib/canvas-model";
   import * as m from "$shared/i18n/messages";
   let { item, selected, onplay }: { item: CanvasItem; selected: boolean; onplay?: () => void } =
@@ -30,13 +31,14 @@
     </button>{:else}<div class="thumbnail">
       <SubjectPicture picture={item.image} name={item.title} large />
     </div>{/if}{/snippet}
+{#snippet preview()}<TabPreview {item} tab={item.rightlane?.tab ?? ""} />{/snippet}
 
 <CardFrame
   id={item.id}
   title={item.title}
   {selected}
   unavailable={item.unavailable}
-  hero={item.image ? thumbnail : undefined}
+  hero={item.image ? thumbnail : item.rightlane?.tab ? preview : undefined}
   dense
 >
   {#snippet leading()}<HostGlyph

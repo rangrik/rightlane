@@ -195,6 +195,7 @@ function elementItems(
         detail: origin,
         status: area,
         icon: tab.icon ?? null,
+        rightlane: { tab: tabId },
       };
     }
     if (element.reference.kind === "resource") {
@@ -215,6 +216,7 @@ function elementItems(
           detail: asset.mime,
           status: area,
           media: { profile: snapshot.profile, asset },
+          rightlane: { resource: resourceId },
         };
       }
       const own = owned?.get(resourceId);

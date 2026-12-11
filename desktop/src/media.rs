@@ -13,6 +13,9 @@ use zephium_ipc::MediaImportV1;
 
 pub(crate) const SCHEME: &str = "zephium-media";
 
+// Right Lane: previews of tabs and files on Work cards.
+pub(crate) mod rightlane_previews;
+
 /// Blob paths for the custom scheme; bytes are admitted only through the
 /// store actor.
 pub(crate) struct MediaBlobs(pub(crate) zephium_store::MediaStore);

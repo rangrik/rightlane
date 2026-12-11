@@ -237,6 +237,8 @@ export function defaultSize(item: CanvasItem): CanvasSize {
   if (item.artifact) return resultSize(item.title, item.artifact, !!item.actionLabel);
   switch (item.type) {
     case "tab":
+      // Right Lane: a tab card leads with its page (see cards/rightlane/TabPreview).
+      return { width: 280, height: 226 };
     case "link":
       return { width: 280, height: 96 };
     case "subject":

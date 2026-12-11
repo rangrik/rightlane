@@ -19,6 +19,8 @@ with as few conflicts as possible.
 | Arc-style sidebar (Essentials on top, spaces at the foot) | `RightLaneEssentials.svelte`, `RightLaneSpaceStrip.svelte` | Two files, listed below |
 | Keychain items named Right Lane, not Zephium | `crates/rightlane-keychain/` and `desktop/src/rightlane.rs` | Seven lines, listed below |
 | Comments on page text | `frame/src/features/comments/`, `desktop/src/rightlane_comments.rs` | Small edits, listed below |
+
+| Previews on Work cards for tabs and imported files | `crates/rightlane-previews/`, `desktop/src/media/rightlane_previews.rs`, `crates/zephium-app/src/shell/tab_previews/rightlane_work.rs`, `frame/src/shared/ipc/rightlane.ts`, `frame/src/features/work/lib/rightlane-previews.ts`, `frame/src/features/work/components/cards/rightlane/` | Small edits, listed below |
 | Code changes for features | Small, focused commits; list each one below | Yes, kept to a minimum |
 
 Rules of thumb:
@@ -180,6 +182,30 @@ still write a comment without a passage there. Files opened from Work open in
 other apps today, so they can't be commented on yet; `SelectionProvider` in
 `frame/src/features/comments/lib/page-source.ts` is the hook for an in-app
 file preview.
+
+**Previews on Work cards.** A tab added to Work shows the page as the browser
+last drew it, refreshed while the card is on screen. It reuses the tab
+switcher's bounded capture and in-memory cache, only for tabs in the focused
+window's profile and space, and nothing is written to disk. An imported PDF
+shows its first page (drawn by macOS's PDF renderer, kept in the media
+thumbnail cache); a Markdown or text file shows its first lines; anything else
+shows its type on a plate. Our two commands (`rightlane_work_tab_preview`,
+`rightlane_media_preview`) are routed beside the generated bindings, so
+`bindings.ts` never changes. Windows has no PDF picture and keeps the plate.
+
+| File | Change |
+| --- | --- |
+| `crates/zephium-app/src/api.rs` | Adds `Command::RightlaneWorkTabPreview` |
+| `crates/zephium-app/src/shell/mod.rs` | Handles that command |
+| `crates/zephium-app/src/shell/tab_previews.rs` | `mod rightlane_work;` |
+| `desktop/src/media.rs` | `pub(crate) mod rightlane_previews;` |
+| `desktop/src/lib.rs` | Routes `rightlane_*` commands to our handler, the rest to the generated one |
+| `desktop/Cargo.toml`, `Cargo.lock` | The `rightlane-previews` dependency |
+| `frame/src/features/work/lib/canvas-model.ts` | `rightlane?: { tab?; resource? }` on `CanvasItem` |
+| `frame/src/features/work/lib/project-environment.ts` | Sets it for tab and file cards |
+| `frame/src/features/work/lib/card-size.ts` | Tab cards are tall enough for their page |
+| `frame/src/features/work/components/cards/TabCard.svelte` | Shows `TabPreview` as the hero |
+| `frame/src/features/work/components/cards/MediaCard.svelte` | Wraps the file body in `FilePreview` |
 
 ## Work on your Claude and ChatGPT plans
 

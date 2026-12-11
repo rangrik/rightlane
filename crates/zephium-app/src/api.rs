@@ -316,6 +316,11 @@ pub enum Command {
         revision: u64,
         done: std::sync::mpsc::SyncSender<Option<Vec<u8>>>,
     },
+    /// Right Lane: a Work card's picture of a tab; see `shell/tab_previews/rightlane_work.rs`.
+    RightlaneWorkTabPreview {
+        tab: ItemId,
+        done: std::sync::mpsc::SyncSender<Option<Vec<u8>>>,
+    },
     WorkDocument(crate::WorkDocumentSubmission),
     WorkChanged(zephium_ipc::work::WorkChangedV1),
     WorkEnvironmentChanged(zephium_ipc::work::WorkEnvironmentChangedV1),
