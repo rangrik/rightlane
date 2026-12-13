@@ -394,9 +394,11 @@
     overflow: hidden;
   }
 
-  /* At rest nothing folds, so the tools' hints may rise above the bar. */
+  /* At rest nothing folds, so the tools' hints may rise above the bar. The
+     tools stay clipped until they have their room back, or they cover the field. */
   .work-bar[data-mode="rest"] .tools-inner {
     overflow: visible;
+    transition: overflow 0s var(--motion-slow) allow-discrete;
   }
 
   .rule {

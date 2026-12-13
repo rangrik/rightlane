@@ -65,6 +65,14 @@ Drop this once upstream reads Google's results again.
 | `desktop/src/work_lead_run.rs` | `search_backend` swaps Google for DuckDuckGo |
 | `crates/zephium-agentic/src/provider_transport/browser_search.rs` | Asks DuckDuckGo for results without ads, which crowd out the first result |
 
+**A still window while Work reads pages.** Liquid Glass shows whatever lies
+under it, so pages Work opened flashed through the sidebar and the Work bar.
+
+| File | Change |
+| --- | --- |
+| `crates/zephium-engine/src/platform/macos/work_observation_presentation.rs` | `viewport` hosts the page past the window's corner, overlapping it by one point |
+| `frame/src/features/work/components/bar/WorkBar.svelte` | The bar's tools stay clipped until they have room, so they never cover the field |
+
 **Arc-style sidebar.** Kept sites (Essentials) sit at the top of the full-width
 column, under the address field, and the spaces are a row of marks at its foot
 beside the profile button, with a "+" for a new space. Right-click the current

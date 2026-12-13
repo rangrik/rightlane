@@ -373,8 +373,10 @@ impl Drop for WorkObservationPresentation {
     }
 }
 
+/// One point of the page overlaps the window's corner: enough for WebKit to
+/// keep painting, and nothing for the window's glass to show through.
 fn viewport() -> NSRect {
-    NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1280.0, 800.0))
+    NSRect::new(NSPoint::new(-1279.0, -799.0), NSSize::new(1280.0, 800.0))
 }
 
 /// The exact human window must still exist. Visibility, activation, key
