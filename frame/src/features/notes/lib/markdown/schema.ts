@@ -14,6 +14,7 @@ import ListItem from "@tiptap/extension-list-item";
 import CodeBlock from "@tiptap/extension-code-block";
 import HorizontalRule from "@tiptap/extension-horizontal-rule";
 import HardBreak from "@tiptap/extension-hard-break";
+import { rightlaneSchemaExtensions } from "../rightlane/schema";
 
 /** How a construct was written, kept so an edited block is written back the
  *  same way. None of these reach the DOM. */
@@ -187,5 +188,6 @@ export function noteSchemaExtensions(): Extensions {
     WikiLink,
     RawInline,
     RawBlock,
+    ...rightlaneSchemaExtensions(),
   ];
 }

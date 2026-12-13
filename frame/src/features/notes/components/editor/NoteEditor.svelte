@@ -12,6 +12,10 @@
   import FormatBar from "./FormatBar.svelte";
   import Suggestions, { type Suggestion } from "./Suggestions.svelte";
   import "./editor.css";
+  import "../rightlane/editor.css";
+  import { rightlaneBehaviour } from "../../lib/rightlane/editor";
+  import { extraCommandsFor } from "../../lib/rightlane/blocks";
+  import TableBar from "../rightlane/TableBar.svelte";
 
   let {
     source,
@@ -23,6 +27,7 @@
     onleave,
     onopenlink,
     onopennote,
+    ontag,
     resolve,
     find,
   }: {
@@ -39,6 +44,8 @@
     onleave?: () => void;
     onopenlink: (href: string) => void;
     onopennote: (target: string) => void;
+    /** A `#tag` was clicked (Right Lane). */
+    ontag?: (tag: string) => void;
     resolve: (targets: string[]) => Promise<Record<string, NoteSummary | null>>;
     find: (query: string) => Promise<NoteSummary[]>;
   } = $props();
@@ -61,6 +68,11 @@
     return focused && !selection.empty && !editor.isActive("codeBlock") && !("node" in selection);
   });
 
+  let inTable = $derived.by(() => {
+    void revision;
+    return editor?.isActive("table") ?? false;
+  });
+
   /** Replaces the trigger's text with what was chosen. */
   function replaceTrigger(apply: () => void) {
     if (!editor || !trigger) return;
@@ -68,7 +80,11 @@
     apply();
   }
 
+  /** Set by "/page": the link chosen next opens as a page of its own. */
+  let pageMode = false;
+
   function linkTo(target: string) {
+    const page = pageMode;
     replaceTrigger(() =>
       editor!
         .chain()
@@ -76,6 +92,7 @@
         .insertContent(" ")
         .run(),
     );
+    if (page) onopennote(target);
   }
 
   let suggestions: Suggestion[] = $derived.by(() => {
@@ -88,6 +105,21 @@
           icon: block.icon,
           hint: block.hint,
           choose: () => replaceTrigger(() => applyBlock(editor!, block.id)),
+        })),
+        ...extraCommandsFor(trigger.query).map((command) => ({
+          id: command.id,
+          label: command.label(),
+          icon: command.icon,
+          hint: command.hint,
+          choose: () =>
+            replaceTrigger(() =>
+              command.run(editor!, {
+                page: () => {
+                  editor!.chain().insertContent("[[").run();
+                  pageMode = true;
+                },
+              }),
+            ),
         })),
         ...(!trigger.query || "link note".includes(trigger.query.toLowerCase())
           ? [
@@ -179,6 +211,7 @@
       editable,
       extensions: [
         ...withViews,
+        rightlaneBehaviour({ fold: m.rightlane_note_fold(), unfold: m.rightlane_note_unfold() }),
         behaviour({
           title: m.note_title_placeholder(),
           body: m.note_body_placeholder(),
@@ -197,6 +230,11 @@
           autocapitalize: "sentences",
         },
         handleClick(_view, _pos, event) {
+          const tag = (event.target as HTMLElement).closest<HTMLElement>("[data-tag]");
+          if (tag && ontag) {
+            ontag(tag.dataset.tag ?? "");
+            return true;
+          }
           const anchor = (event.target as HTMLElement).closest<HTMLAnchorElement>("a[href]");
           if (!anchor) return false;
           event.preventDefault();
@@ -216,17 +254,24 @@
           if (host.querySelector("[data-wiki-link]:not([data-state])")) markLinks();
         }, 300);
       },
-      onTransaction: ({ editor: current }) => {
+      onTransaction: ({ editor: current, transaction }) => {
+        // Right Lane: a page taken away while focused blurs mid-render, where
+        // state may not change; a blur changes nothing shown here anyway.
+        if (transaction.getMeta("blur")) return;
         trigger = triggerKey.getState(current.state)?.trigger ?? null;
+        if (!trigger) pageMode = false;
         revision++;
       },
       onFocus: () => (focused = true),
       onBlur: ({ event }) => {
         // Focus moving into the bar (its link field) keeps the bar.
         if (!(event.relatedTarget as HTMLElement | null)?.closest(".note-format, .note-float")) {
-          focused = false;
-          linking = false;
-          onleave?.();
+          // Right Lane: after the render that may have caused the blur.
+          queueMicrotask(() => {
+            focused = false;
+            linking = false;
+            onleave?.();
+          });
         }
       },
     });
@@ -273,6 +318,10 @@
 
 <div class="note-editor" data-density={density} data-editable={editable} bind:this={host}></div>
 {#if editor && showBar}<FormatBar {editor} {revision} bind:linking />{/if}
+{#if editor && editable && focused && !showBar && !trigger && inTable}<TableBar
+    {editor}
+    {revision}
+  />{/if}
 {#if editor && trigger}<Suggestions
     {editor}
     at={trigger.from}

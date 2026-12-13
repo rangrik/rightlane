@@ -1,4 +1,5 @@
 import { Marked, type Token, type TokenizerExtension } from "marked";
+import { highlightToken } from "../rightlane/markdown";
 
 /** `[[target]]` and `[[target|alias]]`, as Obsidian and most Markdown note
  *  tools write links between notes. */
@@ -42,7 +43,7 @@ const footnoteDefinition: TokenizerExtension = {
 
 const marked = new Marked({
   gfm: true,
-  extensions: [wikiLink, footnoteReference, footnoteDefinition],
+  extensions: [wikiLink, footnoteReference, footnoteDefinition, highlightToken],
 });
 
 export function lex(source: string): Token[] {

@@ -28,6 +28,21 @@
   import { edited, noteCount, untilEditedChanges } from "../lib/format";
   import { enter } from "../lib/enter";
   import { revealLabel } from "../lib/platform";
+  // Right Lane: the writing space around a note (rightlane/README.md, "Notes").
+  import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
+  import ArrowExpand01Icon from "@hugeicons/core-free-icons/ArrowExpand01Icon";
+  import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
+  import TextIndentIcon from "@hugeicons/core-free-icons/TextIndentIcon";
+  import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
+  import SidebarLeftIcon from "@hugeicons/core-free-icons/SidebarLeftIcon";
+  import { notesLayout } from "../lib/rightlane/layout.svelte";
+  import { NoteHistory } from "../lib/rightlane/history.svelte";
+  import { dayOf, isoDay, openDay } from "../lib/rightlane/daily";
+  import { writeUnder } from "../lib/rightlane/caret";
+  import { readingMinutes, wordCount } from "../lib/rightlane/stats";
+  import Outline from "./rightlane/Outline.svelte";
+  import QuickOpen from "./rightlane/QuickOpen.svelte";
+  import DailyNav from "./rightlane/DailyNav.svelte";
 
   let { profile, onclose }: { profile: string; onclose: () => void } = $props();
   let session = $derived(profile ? noteSession(profile, "page") : null);
@@ -68,6 +83,56 @@
     return () => clearTimeout(timer);
   });
 
+  let quickOpen = $state(false);
+  const history = new NoteHistory();
+  // Only a different note counts as a visit; stepping must not re-record it.
+  $effect(() => {
+    const id = note?.id ?? null;
+    untrack(() => history.visit(id));
+  });
+  let listHidden = $derived(notesLayout.listHidden && wide.current);
+  let day = $derived(dayOf(note?.summary?.title));
+  let words = $state(0);
+  // A different note starts uncounted rather than showing the last one's.
+  $effect.pre(() => {
+    void note?.id;
+    words = 0;
+  });
+  // Counted a moment after typing stops, not on every keystroke.
+  $effect(() => {
+    const markdown = note ? (session?.markdown ?? "") : "";
+    const timer = setTimeout(() => (words = wordCount(markdown)), 400);
+    return () => clearTimeout(timer);
+  });
+  let length = $derived.by(() => {
+    if (!words) return "";
+    const count =
+      words === 1
+        ? m.rightlane_note_word_one()
+        : m.rightlane_note_words({ count: words.toLocaleString() });
+    // Reading time means something only for a longer note.
+    return words < 250
+      ? count
+      : `${count} · ${m.rightlane_note_minutes({ count: readingMinutes(words) })}`;
+  });
+
+  async function step(direction: -1 | 1) {
+    const id = history.step(direction);
+    if (id && session && !(await session.open(id))) history.forget(id);
+  }
+
+  async function today() {
+    if (!session || !stage) return;
+    const date = new Date();
+    if (await openDay(session, date)) await writeUnder(stage, isoDay(date));
+  }
+
+  function showTag(tag: string) {
+    query = `#${tag}`;
+    session?.search(query);
+    if (listHidden) notesLayout.toggle("listHidden");
+  }
+
   let heading = $derived(session?.trash ? m.note_trash() : m.tool_notes());
   let subtitle = $derived.by(() => {
     if (!session?.loaded) return "";
@@ -86,6 +151,7 @@
     if (writing.current) return m.note_saving();
     return edited(modified, now);
   });
+  let statusLine = $derived(status && length ? `${status} · ${length}` : status);
 
   let noteEntries: MenuEntry[] = $derived(
     note?.trashed
@@ -101,6 +167,15 @@
           },
         ]
       : [
+          {
+            kind: "item",
+            id: "wide",
+            label: notesLayout.wide
+              ? m.rightlane_note_reading_width()
+              : m.rightlane_note_full_width(),
+            icon: ArrowExpand01Icon,
+          },
+          { kind: "separator" },
           { kind: "item", id: "copy", label: m.note_copy_markdown(), icon: Copy01Icon },
           ...(note?.id
             ? [
@@ -123,7 +198,8 @@
     const current = session;
     const id = current?.note?.id;
     if (!current) return;
-    if (action === "copy") await navigator.clipboard.writeText(current.markdown);
+    if (action === "wide") notesLayout.toggle("wide");
+    else if (action === "copy") await navigator.clipboard.writeText(current.markdown);
     else if (action === "reveal" && id) await current.reveal(id);
     else if (action === "delete" && id) await current.moveToTrash(id);
     else if (action === "restore" && id) await current.restore(id);
@@ -141,6 +217,22 @@
 
   function keydown(event: KeyboardEvent) {
     if (event.defaultPrevented || isComposing(event)) return;
+    const mod = event.metaKey || event.ctrlKey;
+    if (mod && !event.shiftKey && !event.altKey && event.key === "\\") {
+      event.preventDefault();
+      if (wide.current) notesLayout.toggle("listHidden");
+      return;
+    }
+    if (mod && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "j") {
+      event.preventDefault();
+      quickOpen = true;
+      return;
+    }
+    if (mod && event.altKey && !event.shiftKey && event.code === "KeyT") {
+      event.preventDefault();
+      void today();
+      return;
+    }
     const target = event.target as HTMLElement;
     const typing = target.closest("input, textarea, [contenteditable='true']");
     if (event.key === "Escape" && typing?.closest(".note-document")) {
@@ -168,6 +260,7 @@
     class="notes-page"
     class:narrow={!wide.current}
     class:reading={note !== null}
+    class:list-hidden={listHidden}
     aria-label={m.tool_notes()}
     onkeydown={keydown}
   >
@@ -187,6 +280,12 @@
             <p>{subtitle}</p>
           </div>
           {#if !session.trash}<button
+              type="button"
+              class="head-button"
+              aria-label={m.rightlane_note_today()}
+              title="{m.rightlane_note_today()}  {shortcutHint('CmdOrCtrl+Alt+T')}"
+              onclick={() => void today()}><Icon icon={Calendar03Icon} size={17} /></button
+            ><button
               type="button"
               class="head-button"
               aria-label={m.note_new()}
@@ -249,16 +348,60 @@
                 aria-label={m.note_back()}
                 onclick={() => void session?.close()}
                 ><Icon icon={ArrowLeft01Icon} size={16} /></button
+              >{:else}<button
+                type="button"
+                class="head-button"
+                aria-label={listHidden
+                  ? m.rightlane_note_show_list()
+                  : m.rightlane_note_hide_list()}
+                title="{listHidden
+                  ? m.rightlane_note_show_list()
+                  : m.rightlane_note_hide_list()}  {shortcutHint('CmdOrCtrl+\\')}"
+                aria-pressed={!listHidden}
+                onclick={() => notesLayout.toggle("listHidden")}
+                ><Icon icon={SidebarLeftIcon} size={16} /></button
               >{/if}
+            <button
+              type="button"
+              class="head-button"
+              aria-label={m.rightlane_note_back()}
+              title={m.rightlane_note_back()}
+              disabled={!history.canBack}
+              onclick={() => void step(-1)}><Icon icon={ArrowLeft01Icon} size={16} /></button
+            >
+            <button
+              type="button"
+              class="head-button"
+              aria-label={m.rightlane_note_forward()}
+              title={m.rightlane_note_forward()}
+              disabled={!history.canForward}
+              onclick={() => void step(1)}><Icon icon={ArrowRight01Icon} size={16} /></button
+            >
           </div>
           <div class="stage-heading">
-            <span class="stage-status" class:away={scrolled}>{status}</span>
+            <span class="stage-status" class:away={scrolled}>{statusLine}</span>
             <span class="sr-only" aria-live="polite">{retrying ? m.note_retrying() : ""}</span>
             <span class="stage-title" class:away={!scrolled} aria-hidden={!scrolled}
               >{note.summary?.title || m.note_untitled()}</span
             >
           </div>
           <div class="stage-side end">
+            <button
+              type="button"
+              class="head-button"
+              aria-label={m.rightlane_note_jump()}
+              title="{m.rightlane_note_jump()}  {shortcutHint('CmdOrCtrl+J')}"
+              onclick={() => (quickOpen = true)}><Icon icon={Search01Icon} size={16} /></button
+            >
+            <button
+              type="button"
+              class="head-button rl-outline-toggle"
+              aria-label={m.rightlane_note_outline()}
+              title={m.rightlane_note_outline()}
+              aria-pressed={notesLayout.outline}
+              onclick={() => notesLayout.toggle("outline")}
+              ><Icon icon={TextIndentIcon} size={16} /></button
+            >
             {#if note.id && !note.trashed}<button
                 type="button"
                 class="head-button"
@@ -286,8 +429,9 @@
             use:enter={"forward"}
             onscroll={(event) => (scrolled = event.currentTarget.scrollTop > 56)}
           >
-            <div class="stage-column">
-              <NoteView {session} density="page" autofocus />
+            <div class="stage-column" class:rl-wide={notesLayout.wide}>
+              {#if day}<DailyNav {session} date={day} />{/if}
+              <NoteView {session} density="page" autofocus ontag={showTag} />
             </div>
           </div>
         {/key}
@@ -310,9 +454,11 @@
           </div>
         </div>
       {/if}
+      {#if note && notesLayout.outline && stage}<Outline {stage} version={note.version} />{/if}
       <NoteNotice {session} />
     </div>
   </section>
+  {#if quickOpen}<QuickOpen {session} onclose={() => (quickOpen = false)} ontoday={today} />{/if}
 {/if}
 
 <style>
@@ -339,6 +485,48 @@
 
   .narrow {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Right Lane: the list folds away for a page of its own. */
+  .list-hidden {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .list-hidden .notes-column {
+    display: none;
+  }
+
+  .notes-stage {
+    container: notes-stage / inline-size;
+  }
+
+  .stage-column.rl-wide {
+    max-width: 1180px;
+  }
+
+  /* With an outline beside it, the column keeps its measure and centre
+     while there is room, then makes room by moving left. */
+  @container notes-stage (min-width: 980px) and (max-width: 1239px) {
+    .notes-stage:has(:global(.rl-outline)) .stage-column {
+      margin-inline: auto 232px;
+    }
+  }
+
+  @container notes-stage (min-width: 1240px) {
+    .notes-stage:has(:global(.rl-outline)) .stage-column.rl-wide {
+      max-width: calc(100cqw - 480px);
+    }
+  }
+
+  :global(.notes-page .head-button:disabled) {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  @container notes-stage (max-width: 979px) {
+    :global(.notes-page .rl-outline-toggle) {
+      display: none;
+    }
   }
 
   .narrow.reading .notes-column,

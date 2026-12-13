@@ -6,12 +6,20 @@
   import { Alert02Icon, Note01Icon } from "@hugeicons/core-free-icons";
   import * as m from "$shared/i18n/messages";
   import { revealLabel } from "../lib/platform";
+  import { writeUnder } from "../lib/rightlane/caret";
 
   let {
     session,
     density,
     autofocus = false,
-  }: { session: NoteSession; density: "panel" | "page"; autofocus?: boolean } = $props();
+    ontag,
+  }: {
+    session: NoteSession;
+    density: "panel" | "page";
+    autofocus?: boolean;
+    /** Right Lane: a `#tag` in the note was clicked. */
+    ontag?: (tag: string) => void;
+  } = $props();
 
   const loadEditor = () => import("./editor/NoteEditor.svelte");
 
@@ -25,7 +33,8 @@
   async function openNote(target: string) {
     const found = (await session.resolveTargets([target]))[target];
     if (found) await session.open(found.id);
-    else await session.create(`# ${target}\n\n`);
+    // Right Lane: a new page opens ready to write in, not in its title.
+    else if (await session.create(`# ${target}\n\n`)) await writeUnder(document, target);
   }
 </script>
 
@@ -114,6 +123,7 @@
               onleave={() => void session.settle()}
               onopenlink={openLink}
               onopennote={(target) => void openNote(target)}
+              {ontag}
               resolve={(targets) => session.resolveTargets(targets)}
               find={(query) => session.find(query)}
             />{/key}{/snippet}</LazyView

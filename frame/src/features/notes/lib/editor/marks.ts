@@ -6,8 +6,9 @@ import TextBoldIcon from "@hugeicons/core-free-icons/TextBoldIcon";
 import TextItalicIcon from "@hugeicons/core-free-icons/TextItalicIcon";
 import TextStrikethroughIcon from "@hugeicons/core-free-icons/TextStrikethroughIcon";
 import * as m from "$shared/i18n/messages";
+import { HIGHLIGHT } from "../rightlane/marks";
 
-export type MarkId = "bold" | "italic" | "strike" | "code";
+export type MarkId = "bold" | "italic" | "strike" | "code" | "highlight";
 
 export type InlineStyle = {
   id: MarkId;
@@ -46,6 +47,7 @@ export const MARKS: InlineStyle[] = [
     hint: shortcutHint("CmdOrCtrl+E"),
     toggle: (editor) => editor.chain().focus().toggleCode().run(),
   },
+  HIGHLIGHT,
 ];
 
 export function markActive(editor: Editor, id: MarkId): boolean {

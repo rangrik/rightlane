@@ -15,7 +15,7 @@
       "css": 364
     },
     "lazy:domain/notes/index.ts": {
-      "js": 14754,
+      "js": 14793,
       "css": 0
     },
     "lazy:domain/work-environment/index.ts": {
@@ -91,20 +91,20 @@
       "css": 15855
     },
     "lazy:features/notes/components/editor/NoteEditor.svelte": {
-      "js": 452170,
-      "css": 11897
+      "js": 507935,
+      "css": 18820
     },
     "lazy:features/notes/components/NoteHost.svelte": {
-      "js": 23707,
+      "js": 23774,
       "css": 3598
     },
     "lazy:features/notes/components/Notes.svelte": {
-      "js": 144918,
+      "js": 144800,
       "css": 16403
     },
     "lazy:features/notes/components/NotesPage.svelte": {
-      "js": 167942,
-      "css": 22493
+      "js": 184681,
+      "css": 27373
     },
     "lazy:features/notes/index.ts": {
       "js": 390,
@@ -299,7 +299,7 @@
       "css": 3555
     },
     "lazy:features/tools/components/previews/NotesView.svelte": {
-      "js": 33460,
+      "js": 33563,
       "css": 5167
     },
     "lazy:features/tools/components/previews/TasksView.svelte": {
