@@ -5,7 +5,7 @@ import { EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { noteSchemaExtensions } from "../../lib/markdown/schema";
 import { parse } from "../../lib/markdown/parse";
 import { moveBlock } from "../../lib/rightlane/editor";
-import { dayOf, isoDay, openDay, shiftDay } from "../../lib/rightlane/daily";
+import { dayOf, isoDay, openDay, shiftDay, stepDay } from "../../lib/rightlane/daily";
 import { readingMinutes, wordCount } from "../../lib/rightlane/stats";
 import { NoteHistory } from "../../lib/rightlane/history.svelte";
 
@@ -80,6 +80,28 @@ describe("daily notes", () => {
     await openDay(host, dayOf("2026-12-13")!);
     await openDay(host, dayOf("2026-12-14")!);
     expect(calls).toEqual(["open N1", "create # 2026-12-14\n"]);
+  });
+
+  test("a step goes to the nearest day with a note, or today, and never makes one", async () => {
+    const notes = new Set(["2026-12-01"]);
+    const host = {
+      resolveTargets: async (targets: string[]) =>
+        Object.fromEntries(targets.map((t) => [t, notes.has(t) ? { id: t } : null])),
+      open: async () => true,
+      create: async () => {
+        throw new Error("a step must not make a note");
+      },
+    };
+    const today = dayOf("2026-12-13")!;
+    const step = async (from: string, direction: -1 | 1) => {
+      const day = await stepDay(host, dayOf(from)!, direction, today);
+      return day && isoDay(day);
+    };
+    expect(await step("2026-12-13", -1)).toBe("2026-12-01");
+    expect(await step("2026-12-13", 1)).toBeNull();
+    expect(await step("2026-12-01", -1)).toBeNull();
+    expect(await step("2026-12-01", 1)).toBe("2026-12-13");
+    expect(await step("2026-06-01", 1)).toBe("2026-12-13");
   });
 });
 

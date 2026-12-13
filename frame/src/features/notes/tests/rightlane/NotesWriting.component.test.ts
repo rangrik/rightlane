@@ -37,6 +37,16 @@ const shot = (name: string) =>
   page.screenshot({ path: `../../../../../../target/look/notes/${name}.png` });
 /** The platform's command key, as the editor's `Mod` reads it. */
 const MOD = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
+/** Waits until the caret sits in the note's body, below its title, so
+ *  typing that follows lands there. */
+const caretInBody = () =>
+  expect
+    .poll(() => {
+      const node = getSelection()?.anchorNode;
+      const element = node instanceof Element ? node : node?.parentElement;
+      return Boolean(element?.closest(".note-document") && !element.closest("h1"));
+    })
+    .toBe(true);
 const settle = (ms = 350) => new Promise((done) => setTimeout(done, ms));
 
 const PLAN = `# Launch plan
@@ -224,11 +234,15 @@ test("Today opens today's note, and its date steps between days", async () => {
   await page.viewport(1600, 900);
   document.documentElement.dataset.theme = "dark";
   const { screen, server } = await setup();
+  const earlier = new Date();
+  earlier.setDate(earlier.getDate() - 3);
+  server.seed(`# ${isoDay(earlier)}\n\nRetro notes.\n`);
   await screen.getByRole("button", { name: "Today", exact: true }).click();
   const day = isoDay(new Date());
   await expect.element(screen.getByRole("navigation", { name: "Daily note" })).toBeVisible();
   const text = screen.getByRole("textbox", { name: "Note" });
   await expect.element(text.getByRole("heading", { name: day })).toBeVisible();
+  await caretInBody();
   await userEvent.keyboard("Standup at ten.");
   await expect
     .poll(() => [...server.notes.values()].find((note) => note.summary.title === day)?.markdown, {
@@ -237,17 +251,21 @@ test("Today opens today's note, and its date steps between days", async () => {
     .toContain("Standup at ten.");
   await settle();
   await shot("daily-dark");
+  // Nothing lies after today, and the step back skips the empty days to the
+  // nearest note, making none on the way.
+  await expect.element(screen.getByRole("button", { name: "Next day" })).toBeDisabled();
+  const notes = server.notes.size;
   await screen.getByRole("button", { name: "Previous day" }).click();
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  await expect.element(text.getByRole("heading", { name: isoDay(yesterday) })).toBeVisible();
-  // Back returns to the day before it, and Forward comes back again.
+  await expect.element(text.getByText("Retro notes.")).toBeVisible();
+  expect(server.notes.size).toBe(notes);
+  await expect.element(screen.getByRole("button", { name: "Next day" })).toBeEnabled();
+  // Back returns to today, and Forward comes back again.
   await screen.getByRole("button", { name: "Back", exact: true }).click();
   await expect.element(text.getByText("Standup at ten.")).toBeVisible();
   const forward = screen.getByRole("button", { name: "Forward", exact: true });
   await expect.element(forward).toBeEnabled();
   await forward.click();
-  await expect.element(text.getByRole("heading", { name: isoDay(yesterday) })).toBeVisible();
+  await expect.element(text.getByText("Retro notes.")).toBeVisible();
   await expect.element(forward).toBeDisabled();
 });
 
@@ -280,6 +298,7 @@ test("/page links a new note and opens it ready to write under its title", async
   await userEvent.keyboard("Copy review");
   await screen.getByRole("option", { name: "Create “Copy review”" }).click();
   await expect.element(text.getByRole("heading", { name: "Copy review" })).toBeVisible();
+  await caretInBody();
   await userEvent.keyboard("Ask Sam.");
   await expect
     .poll(
@@ -290,4 +309,39 @@ test("/page links a new note and opens it ready to write under its title", async
     .toMatch(/^# Copy review\n\nAsk Sam\.\n+$/u);
   const plan = [...server.notes.values()].find((note) => note.summary.title === "Launch plan")!;
   expect(plan.markdown).toContain("[[Copy review]]");
+});
+
+test("each outline jump scrolls its heading to the top of a long note", async () => {
+  await page.viewport(1600, 900);
+  const { screen, server } = await setup();
+  const filler = Array.from({ length: 14 }, (_, index) => `Line ${index} of the part.`).join(
+    "\n\n",
+  );
+  const parts = ["One", "Two", "Three", "Four"];
+  server.seed(
+    `# Long read\n\n${parts.map((part) => `## Part ${part}\n\n${filler}`).join("\n\n")}\n`,
+  );
+  await screen.getByRole("searchbox").fill("Long read");
+  await screen.getByRole("option", { name: /^Long read/u }).click();
+  const outline = screen.getByRole("navigation", { name: "Outline" });
+  const view = document.querySelector<HTMLElement>(".stage-scroll")!;
+  for (const part of ["Three", "One", "Four", "Two"]) {
+    await outline.getByRole("button", { name: `Part ${part}` }).click();
+    const heading = screen
+      .getByRole("textbox", { name: "Note" })
+      .getByRole("heading", { name: `Part ${part}` })
+      .element();
+    await expect
+      .poll(() => heading.getBoundingClientRect().top - view.getBoundingClientRect().top, {
+        timeout: 3000,
+      })
+      .toBeGreaterThan(0);
+    await expect
+      .poll(() => heading.getBoundingClientRect().top - view.getBoundingClientRect().top, {
+        timeout: 3000,
+      })
+      .toBeLessThan(80);
+    const node = getSelection()?.anchorNode;
+    expect((node instanceof Element ? node : node?.parentElement)?.closest("h2")).toBe(heading);
+  }
 });

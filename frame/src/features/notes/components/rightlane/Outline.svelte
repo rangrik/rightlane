@@ -90,7 +90,6 @@
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const offset =
       entry.element.getBoundingClientRect().top - view.getBoundingClientRect().top - 24;
-    view.scrollBy({ top: offset, behavior: reduce ? "auto" : "smooth" });
     // The caret follows, at the end of the heading, ready to write under it.
     const text = stage.querySelector<HTMLElement>(".note-document");
     if (text?.isContentEditable) {
@@ -102,6 +101,8 @@
       selection?.removeAllRanges();
       selection?.addRange(range);
     }
+    // Scroll last: moving the caret would cancel a smooth scroll begun first.
+    view.scrollBy({ top: offset, behavior: reduce ? "auto" : "smooth" });
   }
 
   let base = $derived(Math.min(...entries.map((entry) => entry.level), 6));

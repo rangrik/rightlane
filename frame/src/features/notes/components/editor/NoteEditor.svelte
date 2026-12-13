@@ -254,7 +254,10 @@
           if (host.querySelector("[data-wiki-link]:not([data-state])")) markLinks();
         }, 300);
       },
-      onTransaction: ({ editor: current }) => {
+      onTransaction: ({ editor: current, transaction }) => {
+        // Right Lane: a page taken away while focused blurs mid-render, where
+        // state may not change; a blur changes nothing shown here anyway.
+        if (transaction.getMeta("blur")) return;
         trigger = triggerKey.getState(current.state)?.trigger ?? null;
         if (!trigger) pageMode = false;
         revision++;
@@ -263,9 +266,12 @@
       onBlur: ({ event }) => {
         // Focus moving into the bar (its link field) keeps the bar.
         if (!(event.relatedTarget as HTMLElement | null)?.closest(".note-format, .note-float")) {
-          focused = false;
-          linking = false;
-          onleave?.();
+          // Right Lane: after the render that may have caused the blur.
+          queueMicrotask(() => {
+            focused = false;
+            linking = false;
+            onleave?.();
+          });
         }
       },
     });

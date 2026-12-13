@@ -46,15 +46,23 @@ type DailyHost = {
 /** How far a step looks for a day that already has a note. */
 const STEP_RANGE = 60;
 
-/** The nearest day before or after `date` that has a note, so stepping
- *  through days does not leave an empty file for each one passed. With
- *  none in range, the next day itself. */
-export async function stepDay(session: DailyHost, date: Date, direction: -1 | 1): Promise<Date> {
+/** The nearest day before or after `date` that has a note, or today when
+ *  it lies that way first, so stepping never leaves an empty file behind.
+ *  Null when there is nowhere to go. `today` is for tests. */
+export async function stepDay(
+  session: DailyHost,
+  date: Date,
+  direction: -1 | 1,
+  today = new Date(),
+): Promise<Date | null> {
+  const now = isoDay(today);
+  const ahead = direction > 0 ? isoDay(date) < now : isoDay(date) > now;
   const days = Array.from({ length: STEP_RANGE }, (_, index) =>
     shiftDay(date, direction * (index + 1)),
   );
   const found = await session.resolveTargets(days.map(isoDay));
-  return days.find((day) => found[isoDay(day)]) ?? days[0]!;
+  const near = days.find((day) => found[isoDay(day)] || isoDay(day) === now);
+  return near ?? (ahead ? today : null);
 }
 
 /** Opens the note for `date`, making it first if there is none yet. */

@@ -14,9 +14,25 @@
   let today = $derived(isoDay(date) === isoDay(new Date()));
   let nav = $state<HTMLElement>();
 
-  async function step(direction: -1 | 1) {
-    await go(await stepDay(session, date, direction));
-  }
+  // Where each arrow leads: the nearest day with a note, or today. An
+  // arrow with nowhere to go is disabled rather than making an empty note.
+  let previous = $state<Date | null>(null);
+  let next = $state<Date | null>(null);
+  $effect(() => {
+    const from = date;
+    void session.items.length;
+    let live = true;
+    void Promise.all([stepDay(session, from, -1), stepDay(session, from, 1)]).then(
+      ([back, ahead]) => {
+        if (!live) return;
+        previous = back;
+        next = ahead;
+      },
+    );
+    return () => {
+      live = false;
+    };
+  });
 
   async function go(target: Date) {
     const root = nav?.closest(".notes-stage");
@@ -31,7 +47,9 @@
       class="daily-step"
       aria-label={m.rightlane_note_previous_day()}
       title={m.rightlane_note_previous_day()}
-      onclick={() => void step(-1)}><Icon icon={ArrowLeft01Icon} size={15} /></button
+      disabled={!previous}
+      onclick={() => previous && void go(previous)}
+      ><Icon icon={ArrowLeft01Icon} size={15} /></button
     >
     {#if today}<span class="daily-today">{m.rightlane_note_today()}</span>{:else}<button
         type="button"
@@ -43,7 +61,8 @@
       class="daily-step"
       aria-label={m.rightlane_note_next_day()}
       title={m.rightlane_note_next_day()}
-      onclick={() => void step(1)}><Icon icon={ArrowRight01Icon} size={15} /></button
+      disabled={!next}
+      onclick={() => next && void go(next)}><Icon icon={ArrowRight01Icon} size={15} /></button
     >
   </div>
   <span class="daily-date">{longDay(date)}</span>
@@ -102,5 +121,11 @@
   .daily-step:focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: -2px;
+  }
+
+  .daily-step:disabled {
+    background: transparent;
+    color: var(--color-muted);
+    opacity: 0.35;
   }
 </style>
