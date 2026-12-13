@@ -2,6 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import { Fragment, type Mark, type Node } from "@tiptap/pm/model";
 import { ENTITY } from "./entities";
 import { parse } from "./parse";
+import { markDelimiter, writeBlock as writeCustomBlock } from "../rightlane/markdown";
 
 /** How a line of text is written. The first attempt escapes as little as
  *  possible and keeps the delimiters it was read with; later attempts, used
@@ -237,7 +238,7 @@ function renderSpan(span: Span, escaping: Escaping, lineStart: boolean): string 
           ? alternate
             ? "~~"
             : String(mark.attrs.marker ?? "~~")
-          : "";
+          : (markDelimiter(mark.type.name) ?? "");
   // Delimiters cannot sit against whitespace, so it moves outside them.
   const leading = /^\s*/u.exec(inner)![0];
   const trailing = /\s*$/u.exec(inner.slice(leading.length))![0];
@@ -429,7 +430,12 @@ function block(node: Node, strict: boolean, previous: Previous = null): string {
     case "rawBlock":
       return String(node.attrs.source);
     default:
-      return "";
+      return (
+        writeCustomBlock(node, {
+          inline: (child) => inlineContent(child, strict),
+          blocks: (child) => blocks(child, strict),
+        }) ?? ""
+      );
   }
 }
 

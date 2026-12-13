@@ -19,6 +19,7 @@ with as few conflicts as possible.
 | Arc-style sidebar (Essentials on top, spaces at the foot) | `RightLaneEssentials.svelte`, `RightLaneSpaceStrip.svelte` | Two files, listed below |
 | Keychain items named Right Lane, not Zephium | `crates/rightlane-keychain/` and `desktop/src/rightlane.rs` | Seven lines, listed below |
 | Comments on page text | `frame/src/features/comments/`, `desktop/src/rightlane_comments.rs` | Small edits, listed below |
+| Notes as a writing space (tables, callouts, daily notes, outline…) | `frame/src/features/notes/{lib,components,tests}/rightlane/` | Small edits, listed below |
 
 | Previews on Work cards for tabs and imported files | `crates/rightlane-previews/`, `desktop/src/media/rightlane_previews.rs`, `crates/zephium-app/src/shell/tab_previews/rightlane_work.rs`, `frame/src/shared/ipc/rightlane.ts`, `frame/src/features/work/lib/rightlane-previews.ts`, `frame/src/features/work/components/cards/rightlane/` | Small edits, listed below |
 | Code changes for features | Small, focused commits; list each one below | Yes, kept to a minimum |
@@ -170,6 +171,26 @@ and only shortcuts in the menu bar outrank an extension's.
 | `frame/messages/en.json` | `tool_comments*` and `comments_*` strings, appended at the end |
 | `frame/src/features/dock/tests/ToolShelf.component.test.ts`, `frame/src/app/browser/tests/SidebarLook.component.test.ts` | Expect Comments on the shelf |
 
+**Notes.** Tables, callouts, highlights, `#tags`, folding, moving blocks,
+"/page", daily notes, Jump (⌘J), the outline, the full-page and full-width
+layouts, back and forward, and word counts (see "Notes" below). Our own files
+live in `rightlane/` folders under `frame/src/features/notes/lib`,
+`components` and `tests`; upstream's Markdown reader and writer call into
+`lib/rightlane/markdown.ts` through one hook each.
+
+| File | Change |
+| --- | --- |
+| `frame/src/features/notes/lib/markdown/lexer.ts` | Adds the `==highlight==` token |
+| `frame/src/features/notes/lib/markdown/parse.ts` | `parseBlock` before upstream's block switch, `parseInline` in its inline fallback |
+| `frame/src/features/notes/lib/markdown/serialize.ts` | `writeBlock` in the block fallback, `markDelimiter` for the highlight |
+| `frame/src/features/notes/lib/markdown/schema.ts` | Appends `rightlaneSchemaExtensions()` |
+| `frame/src/features/notes/lib/editor/marks.ts` | Highlight in the formatting bar |
+| `frame/src/features/notes/components/editor/NoteEditor.svelte` | Our behaviour extension and CSS, the extra `/` commands, "/page", tag clicks, the table bar |
+| `frame/src/features/notes/components/NoteView.svelte` | Passes `ontag` |
+| `frame/src/features/notes/components/NotesPage.svelte` | The bar's list toggle, back/forward, Jump, Today and outline buttons, Full Width in the note menu, ⌘\ ⌘J ⌥⌘T, the daily header, the outline, the word count and the layout CSS |
+| `frame/src/features/notes/tests/editor-shortcuts.test.ts` | Expects the highlight's hint |
+| `frame/messages/en.json` | `rightlane_note_*` strings, appended at the end |
+
 **In-app updates.** Upstream turns the updater on only for the `app.zephium`
 bundle ID; everything else says "Updates are off in development builds".
 
@@ -200,6 +221,37 @@ still write a comment without a passage there. Files opened from Work open in
 other apps today, so they can't be commented on yet; `SelectionProvider` in
 `frame/src/features/comments/lib/page-source.ts` is the hook for an in-app
 file preview.
+
+## Notes
+
+The Notes page (Window > Notes, then Open Notes) is meant for long writing,
+not only quick notes. Everything stays a plain Markdown file in your notes
+folder, so it opens the same in Obsidian or any other editor.
+
+- **Full page:** ⌘\ (or the sidebar button) hides the note list. "Full Width"
+  in the note's ⋯ menu drops the reading measure. Both are remembered.
+- **Outline:** the note's headings sit to its right when there is room (the
+  list button in the bar hides it). Click one to jump there.
+- **Folding:** hover a heading and click the chevron in its margin to fold its
+  section. Folding is a view only; the file is unchanged.
+- **Daily notes:** the calendar button (⌥⌘T) opens today's note, titled
+  `YYYY-MM-DD`, making it if needed. Its header steps to the days either side.
+- **Jump:** ⌘J (or the search button) finds a note by title or text, or makes one.
+- **Back and forward** step through the notes you opened.
+- **Blocks:** type `/` for Table, Note/Tip/Warning callout, Highlight and New
+  page. "New page" links a new note and opens it. In a table, Tab and Enter
+  move between cells and add rows at the end, ⌘↩ leaves the table, and a bar
+  over it adds, aligns and deletes rows and columns.
+- **Markdown it writes:** tables as GitHub tables (padded so they read well
+  as text), callouts as `> [!tip] Title`, highlights as `==text==` (⌥⌘Y).
+  A table inside a list or quote stays as written.
+- **Tags:** any `#word` is a tag; clicking it searches for notes that carry it.
+- **Move a block:** ⌥⇧↑ and ⌥⇧↓ move the current paragraph, heading, table
+  or list item past its neighbour.
+- The bar shows the word count, and the reading time from 250 words.
+
+Images are not shown yet: the app's content policy only allows its own
+pictures, so `![](…)` stays as written.
 
 **Previews on Work cards.** A tab added to Work shows the page as the browser
 last drew it, refreshed while the card is on screen. It reuses the tab

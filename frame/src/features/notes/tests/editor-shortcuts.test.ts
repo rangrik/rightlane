@@ -14,7 +14,13 @@ vi.mock("$shared/platform", () => ({
 }));
 
 test("editor hints name Windows control keys and macOS command keys", () => {
-  expect(MARKS.map((mark) => mark.hint)).toEqual(["Ctrl+B", "Ctrl+I", "Ctrl+Shift+X", "Ctrl+E"]);
+  expect(MARKS.map((mark) => mark.hint)).toEqual([
+    "Ctrl+B",
+    "Ctrl+I",
+    "Ctrl+Shift+X",
+    "Ctrl+E",
+    "Ctrl+Alt+Y", // Right Lane: highlight
+  ]);
   expect(BLOCKS.find((block) => block.id === "title")?.hint).toBe("Ctrl+Alt+1");
   platform.mac = true;
   expect(shortcutHint("CmdOrCtrl+B")).toBe("⌘B");

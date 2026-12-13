@@ -1,0 +1,246 @@
+/* Right Lane: how the blocks this fork adds to notes look (see schema.ts). */
+
+/* ------------------------------------------------------------ highlights */
+
+.note-editor mark.note-highlight {
+  padding: 1px 3px;
+  margin-inline: -1px;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--color-warning) 30%, transparent);
+  color: inherit;
+  box-decoration-break: clone;
+}
+
+[data-theme="light"] .note-editor mark.note-highlight {
+  background: color-mix(in oklab, var(--color-warning) 28%, transparent);
+}
+
+/* ------------------------------------------------------------------ tags */
+
+.note-editor .note-tag {
+  padding: 0.04em 0.32em;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-accent) 14%, transparent);
+  color: var(--color-accent);
+  font-weight: 500;
+  cursor: pointer;
+  box-decoration-break: clone;
+}
+
+.note-editor .note-tag:hover {
+  background: color-mix(in oklab, var(--color-accent) 24%, transparent);
+}
+
+/* -------------------------------------------------------------- callouts */
+
+.note-editor .note-callout {
+  --callout-wash: var(--color-soft-sky-wash);
+  --callout-edge: var(--color-soft-sky-edge);
+  --callout-ink: var(--color-soft-sky-ink);
+
+  position: relative;
+  margin-block: 1em;
+  margin-inline: 0;
+  padding: 0.7em 0.95em 0.7em 2.6em;
+  border: 1px solid var(--callout-edge);
+  border-radius: var(--radius-control);
+  background: var(--callout-wash);
+}
+
+.note-editor .note-callout::before {
+  position: absolute;
+
+  /* Centred on the first line: (line height - icon) / 2, in its own ems. */
+  inset-block-start: calc(0.7em / 0.78 + (var(--note-line) * 1em / 0.78 - 1.15em) / 2);
+  inset-inline-start: 0.95em;
+  display: grid;
+  place-items: center;
+  width: 1.15em;
+  height: 1.15em;
+  border-radius: 999px;
+  background: var(--callout-ink);
+  color: var(--color-page);
+  content: "i";
+  font-size: 0.78em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.note-editor .note-callout-body > * + * {
+  margin-block-start: var(--note-gap);
+}
+
+.note-editor .note-callout-title {
+  margin-block-end: 0.2em;
+  color: var(--callout-ink);
+  font-weight: 600;
+  user-select: none;
+}
+
+.note-editor .note-callout[data-callout="tip"],
+.note-editor .note-callout[data-callout="success"],
+.note-editor .note-callout[data-callout="hint"] {
+  --callout-wash: var(--color-soft-mint-wash);
+  --callout-edge: var(--color-soft-mint-edge);
+  --callout-ink: var(--color-soft-mint-ink);
+}
+
+.note-editor .note-callout[data-callout="tip"]::before,
+.note-editor .note-callout[data-callout="hint"]::before {
+  content: "✦";
+}
+
+.note-editor .note-callout[data-callout="important"],
+.note-editor .note-callout[data-callout="question"],
+.note-editor .note-callout[data-callout="faq"] {
+  --callout-wash: var(--color-soft-lilac-wash);
+  --callout-edge: var(--color-soft-lilac-edge);
+  --callout-ink: var(--color-soft-lilac-ink);
+}
+
+.note-editor .note-callout[data-callout="important"]::before {
+  content: "★";
+}
+
+.note-editor .note-callout[data-callout="question"]::before,
+.note-editor .note-callout[data-callout="faq"]::before {
+  content: "?";
+}
+
+.note-editor .note-callout[data-callout="warning"],
+.note-editor .note-callout[data-callout="attention"] {
+  --callout-wash: var(--color-soft-lemon-wash);
+  --callout-edge: var(--color-soft-lemon-edge);
+  --callout-ink: var(--color-soft-lemon-ink);
+}
+
+.note-editor .note-callout[data-callout="caution"],
+.note-editor .note-callout[data-callout="danger"],
+.note-editor .note-callout[data-callout="bug"] {
+  --callout-wash: var(--color-soft-rose-wash);
+  --callout-edge: var(--color-soft-rose-edge);
+  --callout-ink: var(--color-soft-rose-ink);
+}
+
+.note-editor .note-callout[data-callout="warning"]::before,
+.note-editor .note-callout[data-callout="attention"]::before,
+.note-editor .note-callout[data-callout="caution"]::before,
+.note-editor .note-callout[data-callout="danger"]::before,
+.note-editor .note-callout[data-callout="bug"]::before {
+  content: "!";
+}
+
+/* ---------------------------------------------------------------- tables */
+
+.note-editor .note-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.note-editor .note-table table {
+  min-width: 50%;
+  border-collapse: collapse;
+  border-spacing: 0;
+  table-layout: auto;
+}
+
+.note-editor .note-table th,
+.note-editor .note-table td {
+  position: relative;
+  min-width: 6em;
+  padding: 0.38em 0.7em;
+  border: 1px solid var(--color-border);
+  vertical-align: top;
+  text-align: start;
+}
+
+.note-editor .note-table th {
+  background: var(--color-fill);
+  font-weight: 600;
+}
+
+.note-editor .note-table p {
+  margin: 0;
+}
+
+.note-editor .note-table [class~="selectedCell"] {
+  background: var(--color-accent-soft);
+}
+
+/* --------------------------------------------------------------- folding */
+
+.note-editor .note-document > :is(h1, h2, h3, h4, h5, h6) {
+  position: relative;
+}
+
+.note-editor .note-fold {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: -1.5em;
+  display: grid;
+  place-items: center;
+  width: 1.2em;
+  height: 1.2em;
+  margin-block-start: -0.6em;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-inset);
+  background: transparent;
+  color: var(--color-faint);
+  opacity: 0;
+  cursor: default;
+  transition:
+    opacity var(--motion-fast) var(--ease-out),
+    background-color var(--motion-instant) var(--ease-smooth);
+}
+
+.note-editor[data-density="panel"] .note-fold {
+  inset-inline-start: -1.25em;
+}
+
+.note-editor .note-fold::before {
+  width: 0.36em;
+  height: 0.36em;
+  border-block-end: 1.6px solid currentcolor;
+  border-inline-end: 1.6px solid currentcolor;
+  content: "";
+  rotate: 45deg;
+  translate: 0 -0.08em;
+  transition: rotate var(--motion-fast) var(--ease-out);
+}
+
+.note-editor .note-fold[aria-expanded="false"]::before {
+  rotate: -45deg;
+  translate: -0.06em 0;
+}
+
+.note-editor .note-fold:hover {
+  background: var(--color-fill);
+  color: var(--color-text);
+}
+
+.note-editor [data-section="empty"] .note-fold {
+  display: none;
+}
+
+.note-editor .note-document > :is(h1, h2, h3, h4, h5, h6):hover .note-fold,
+.note-editor .note-fold[aria-expanded="false"] {
+  opacity: 1;
+}
+
+.note-editor .note-folded::after {
+  margin-inline-start: 0.4em;
+  color: var(--color-faint);
+  content: "…";
+  font-weight: 400;
+}
+
+.note-editor .note-folded-away {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-editor .note-fold::before {
+    transition: none;
+  }
+}

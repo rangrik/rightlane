@@ -2,6 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import type { Token, Tokens } from "marked";
 import { decodeEntity, ENTITY } from "./entities";
 import { lex } from "./lexer";
+import { parseBlock, parseInline } from "../rightlane/markdown";
 
 /** Where one top-level block came from: its exact text, and the blank lines
  *  that followed it. */
@@ -145,7 +146,7 @@ function inline(tokens: Token[] | undefined, marks: MarkJSON[] = []): JSONConten
         break;
       default:
         // Images, inline HTML, footnote references and anything newer.
-        nodes.push(rawInline(token.raw, marks));
+        nodes.push(...(parseInline(token, marks, inline) ?? [rawInline(token.raw, marks)]));
     }
   }
   return nodes;
@@ -221,6 +222,8 @@ function list(token: Tokens.List): JSONContent | null {
 }
 
 function block(token: Token, nested = false): JSONContent | null {
+  const custom = parseBlock(token, nested, { lex, children, inline });
+  if (custom) return custom;
   switch (token.type) {
     case "heading":
       return {
