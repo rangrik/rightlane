@@ -6,15 +6,17 @@
   import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
   import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
   import * as m from "$shared/i18n/messages";
-  import { isoDay, longDay, openDay, shiftDay, shortDay } from "../../lib/rightlane/daily";
+  import { isoDay, longDay, openDay, stepDay } from "../../lib/rightlane/daily";
   import { writeUnder } from "../../lib/rightlane/caret";
 
   let { session, date }: { session: NoteSession; date: Date } = $props();
 
-  let before = $derived(shiftDay(date, -1));
-  let after = $derived(shiftDay(date, 1));
   let today = $derived(isoDay(date) === isoDay(new Date()));
   let nav = $state<HTMLElement>();
+
+  async function step(direction: -1 | 1) {
+    await go(await stepDay(session, date, direction));
+  }
 
   async function go(target: Date) {
     const root = nav?.closest(".notes-stage");
@@ -27,9 +29,9 @@
     <button
       type="button"
       class="daily-step"
-      aria-label="{m.rightlane_note_previous_day()}, {shortDay(before)}"
-      title="{m.rightlane_note_previous_day()} · {shortDay(before)}"
-      onclick={() => void go(before)}><Icon icon={ArrowLeft01Icon} size={15} /></button
+      aria-label={m.rightlane_note_previous_day()}
+      title={m.rightlane_note_previous_day()}
+      onclick={() => void step(-1)}><Icon icon={ArrowLeft01Icon} size={15} /></button
     >
     {#if today}<span class="daily-today">{m.rightlane_note_today()}</span>{:else}<button
         type="button"
@@ -39,9 +41,9 @@
     <button
       type="button"
       class="daily-step"
-      aria-label="{m.rightlane_note_next_day()}, {shortDay(after)}"
-      title="{m.rightlane_note_next_day()} · {shortDay(after)}"
-      onclick={() => void go(after)}><Icon icon={ArrowRight01Icon} size={15} /></button
+      aria-label={m.rightlane_note_next_day()}
+      title={m.rightlane_note_next_day()}
+      onclick={() => void step(1)}><Icon icon={ArrowRight01Icon} size={15} /></button
     >
   </div>
   <span class="daily-date">{longDay(date)}</span>

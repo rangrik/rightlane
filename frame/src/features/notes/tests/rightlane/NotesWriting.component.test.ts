@@ -35,6 +35,8 @@ afterEach(() => {
 
 const shot = (name: string) =>
   page.screenshot({ path: `../../../../../../target/look/notes/${name}.png` });
+/** The platform's command key, as the editor's `Mod` reads it. */
+const MOD = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
 const settle = (ms = 350) => new Promise((done) => setTimeout(done, ms));
 
 const PLAN = `# Launch plan
@@ -122,7 +124,7 @@ test("the list folds away for a full page, and comes back", async () => {
   const { screen } = await setup();
   const text = await openPlan(screen);
   await text.getByText("Who reviews the copy?").click();
-  await userEvent.keyboard("{Control>}\\{/Control}");
+  await userEvent.keyboard(`{${MOD}>}\\{/${MOD}}`);
   await expect
     .poll(() => getComputedStyle(document.querySelector(".notes-column")!).display)
     .toBe("none");
@@ -183,7 +185,7 @@ test("/ offers a table and callouts", async () => {
   await userEvent.keyboard("{End}{Enter}/tab");
   await screen.getByRole("option", { name: "Table" }).click();
   await userEvent.keyboard("Name{Tab}Due");
-  await userEvent.keyboard("{Control>}{Enter}{/Control}/tip");
+  await userEvent.keyboard(`{${MOD}>}{Enter}{/${MOD}}/tip`);
   await screen.getByRole("option", { name: "Tip callout" }).click();
   await userEvent.keyboard("Keep it short.");
   const plan = [...server.notes.values()].find((note) => note.summary.title === "Launch plan")!;
@@ -239,9 +241,14 @@ test("Today opens today's note, and its date steps between days", async () => {
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   await expect.element(text.getByRole("heading", { name: isoDay(yesterday) })).toBeVisible();
-  // Back returns to the day before it.
+  // Back returns to the day before it, and Forward comes back again.
   await screen.getByRole("button", { name: "Back", exact: true }).click();
   await expect.element(text.getByText("Standup at ten.")).toBeVisible();
+  const forward = screen.getByRole("button", { name: "Forward", exact: true });
+  await expect.element(forward).toBeEnabled();
+  await forward.click();
+  await expect.element(text.getByRole("heading", { name: isoDay(yesterday) })).toBeVisible();
+  await expect.element(forward).toBeDisabled();
 });
 
 test("Jump finds a note by typing", async () => {
@@ -261,4 +268,26 @@ test("Jump finds a note by typing", async () => {
   await expect
     .element(screen.getByRole("textbox", { name: "Note" }).getByText("What moved, what stalled."))
     .toBeVisible();
+});
+
+test("/page links a new note and opens it ready to write under its title", async () => {
+  await page.viewport(1600, 900);
+  const { screen, server } = await setup();
+  const text = await openPlan(screen);
+  await text.getByText("Who reviews the copy?").click();
+  await userEvent.keyboard("{End}{Enter}/page");
+  await screen.getByRole("option", { name: "New page" }).click();
+  await userEvent.keyboard("Copy review");
+  await screen.getByRole("option", { name: "Create “Copy review”" }).click();
+  await expect.element(text.getByRole("heading", { name: "Copy review" })).toBeVisible();
+  await userEvent.keyboard("Ask Sam.");
+  await expect
+    .poll(
+      () =>
+        [...server.notes.values()].find((note) => note.summary.title === "Copy review")?.markdown,
+      { timeout: 4000 },
+    )
+    .toMatch(/^# Copy review\n\nAsk Sam\.\n+$/u);
+  const plan = [...server.notes.values()].find((note) => note.summary.title === "Launch plan")!;
+  expect(plan.markdown).toContain("[[Copy review]]");
 });

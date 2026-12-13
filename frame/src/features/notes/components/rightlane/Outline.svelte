@@ -91,6 +91,17 @@
     const offset =
       entry.element.getBoundingClientRect().top - view.getBoundingClientRect().top - 24;
     view.scrollBy({ top: offset, behavior: reduce ? "auto" : "smooth" });
+    // The caret follows, at the end of the heading, ready to write under it.
+    const text = stage.querySelector<HTMLElement>(".note-document");
+    if (text?.isContentEditable) {
+      text.focus({ preventScroll: true });
+      const range = document.createRange();
+      range.selectNodeContents(entry.element);
+      range.collapse(false);
+      const selection = getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    }
   }
 
   let base = $derived(Math.min(...entries.map((entry) => entry.level), 6));

@@ -79,7 +79,7 @@ describe("daily notes", () => {
     };
     await openDay(host, dayOf("2026-12-13")!);
     await openDay(host, dayOf("2026-12-14")!);
-    expect(calls).toEqual(["open N1", "create # 2026-12-14\n\n"]);
+    expect(calls).toEqual(["open N1", "create # 2026-12-14\n"]);
   });
 });
 

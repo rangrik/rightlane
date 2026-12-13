@@ -32,14 +32,9 @@ export function longDay(date: Date): string {
   });
 }
 
-/** "Sat 12", short enough for a step button. */
-export function shortDay(date: Date): string {
-  return date.toLocaleDateString(undefined, { weekday: "short", day: "numeric" });
-}
-
 /** What a new daily note starts with. */
 export function dailyTemplate(day: string): string {
-  return `# ${day}\n\n`;
+  return `# ${day}\n`;
 }
 
 type DailyHost = {
@@ -47,6 +42,20 @@ type DailyHost = {
   open(id: string): Promise<boolean>;
   create(markdown?: string): Promise<boolean>;
 };
+
+/** How far a step looks for a day that already has a note. */
+const STEP_RANGE = 60;
+
+/** The nearest day before or after `date` that has a note, so stepping
+ *  through days does not leave an empty file for each one passed. With
+ *  none in range, the next day itself. */
+export async function stepDay(session: DailyHost, date: Date, direction: -1 | 1): Promise<Date> {
+  const days = Array.from({ length: STEP_RANGE }, (_, index) =>
+    shiftDay(date, direction * (index + 1)),
+  );
+  const found = await session.resolveTargets(days.map(isoDay));
+  return days.find((day) => found[isoDay(day)]) ?? days[0]!;
+}
 
 /** Opens the note for `date`, making it first if there is none yet. */
 export async function openDay(session: DailyHost, date: Date): Promise<boolean> {

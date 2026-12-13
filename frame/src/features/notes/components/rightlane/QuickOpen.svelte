@@ -9,6 +9,7 @@
   import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
   import * as m from "$shared/i18n/messages";
   import { dailyTemplate } from "../../lib/rightlane/daily";
+  import { writeUnder } from "../../lib/rightlane/caret";
 
   let {
     session,
@@ -28,6 +29,11 @@
   let query = $state("");
   let found = $state.raw<{ query: string; notes: NoteSummary[] } | null>(null);
   let highlighted = $state(0);
+  /** Recent notes for the empty query, whatever the list is searching. */
+  let recent = $state.raw<NoteSummary[]>([]);
+  onMount(() => {
+    void session.find("").then((notes) => (recent = notes));
+  });
   const listId = `rl-quick-${Math.random().toString(36).slice(2)}`;
 
   $effect(() => {
@@ -72,10 +78,7 @@
             ontoday();
           },
         },
-        ...session.items
-          .filter((note) => !note.trashed)
-          .slice(0, 8)
-          .map(open),
+        ...recent.slice(0, 6).map(open),
       ];
     const notes = found?.query === words ? found.notes : [];
     const result = notes.slice(0, 12).map(open);
@@ -86,7 +89,9 @@
         icon: Add01Icon,
         choose: () => {
           close();
-          void session.create(dailyTemplate(words));
+          void session
+            .create(dailyTemplate(words))
+            .then((made) => (made ? writeUnder(document, words) : undefined));
         },
       });
     return result;

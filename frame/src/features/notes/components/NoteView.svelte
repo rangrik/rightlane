@@ -6,6 +6,7 @@
   import { Alert02Icon, Note01Icon } from "@hugeicons/core-free-icons";
   import * as m from "$shared/i18n/messages";
   import { revealLabel } from "../lib/platform";
+  import { writeUnder } from "../lib/rightlane/caret";
 
   let {
     session,
@@ -32,7 +33,8 @@
   async function openNote(target: string) {
     const found = (await session.resolveTargets([target]))[target];
     if (found) await session.open(found.id);
-    else await session.create(`# ${target}\n\n`);
+    // Right Lane: a new page opens ready to write in, not in its title.
+    else if (await session.create(`# ${target}\n\n`)) await writeUnder(document, target);
   }
 </script>
 

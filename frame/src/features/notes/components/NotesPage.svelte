@@ -85,10 +85,19 @@
 
   let quickOpen = $state(false);
   const history = new NoteHistory();
-  $effect(() => history.visit(note?.id ?? null));
+  // Only a different note counts as a visit; stepping must not re-record it.
+  $effect(() => {
+    const id = note?.id ?? null;
+    untrack(() => history.visit(id));
+  });
   let listHidden = $derived(notesLayout.listHidden && wide.current);
   let day = $derived(dayOf(note?.summary?.title));
   let words = $state(0);
+  // A different note starts uncounted rather than showing the last one's.
+  $effect.pre(() => {
+    void note?.id;
+    words = 0;
+  });
   // Counted a moment after typing stops, not on every keystroke.
   $effect(() => {
     const markdown = note ? (session?.markdown ?? "") : "";
@@ -142,6 +151,7 @@
     if (writing.current) return m.note_saving();
     return edited(modified, now);
   });
+  let statusLine = $derived(status && length ? `${status} · ${length}` : status);
 
   let noteEntries: MenuEntry[] = $derived(
     note?.trashed
@@ -369,10 +379,7 @@
             >
           </div>
           <div class="stage-heading">
-            <span class="stage-status" class:away={scrolled}
-              >{status}{#if status && length}
-                · {length}{/if}</span
-            >
+            <span class="stage-status" class:away={scrolled}>{statusLine}</span>
             <span class="sr-only" aria-live="polite">{retrying ? m.note_retrying() : ""}</span>
             <span class="stage-title" class:away={!scrolled} aria-hidden={!scrolled}
               >{note.summary?.title || m.note_untitled()}</span
