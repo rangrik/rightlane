@@ -39,7 +39,10 @@ fn jpeg_data_url(bytes: &[u8]) -> String {
     )
 }
 
-/// Handles every `rightlane_` command; `lib.rs` routes them here.
+/// The commands `lib.rs` routes to [`handler`]; any other goes to the
+/// generated bindings.
+pub(crate) const COMMANDS: [&str; 2] = ["rightlane_work_tab_preview", "rightlane_media_preview"];
+
 pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![rightlane_work_tab_preview, rightlane_media_preview]
 }

@@ -145,7 +145,10 @@ impl Agents {
                 }));
             }
         }
-        *listed = Some((Instant::now(), models.clone()));
+        // An empty list is asked again, so signing in later is noticed.
+        if !models.is_empty() {
+            *listed = Some((Instant::now(), models.clone()));
+        }
         models
     }
 

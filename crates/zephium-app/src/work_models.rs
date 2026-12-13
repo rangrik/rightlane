@@ -697,6 +697,11 @@ fn effective(state: &State, profile: ProfileId, role: WorkModelRole) -> Option<W
     }
     if role != WorkModelRole::Lead {
         if let Some(lead) = effective(state, profile, WorkModelRole::Lead) {
+            // Right Lane: a custom server has no families, so its first model
+            // would stand in for the one the person chose.
+            if lead.model.provider == P::Compatible {
+                return Some(lead);
+            }
             return family_entry(state, lead.model.provider, role).or(Some(lead));
         }
     }
@@ -1420,7 +1425,7 @@ pub async fn more_models(
 ) -> Result<Vec<WorkModelEntry>, WorkModelError> {
     let _guard = mutations().lock().await;
     let current_generation = generation(provider);
-    if let Some(listed) = state().listed.get(&provider) {
+    if let Some(listed) = state().listed.get(&provider).filter(|l| !l.is_empty()) {
         return Ok(listed.clone());
     }
     let target = check_target(provider)?;
@@ -2111,6 +2116,20 @@ mod tests {
             );
             choose(other, WorkModelRole::Lead, None).unwrap();
         }
+        // Pages and quick tasks follow the lead chosen on a custom server.
+        let mut first = models::builtin().into_iter().next().unwrap();
+        first.id = "compatible/first".into();
+        first.model.provider = P::Compatible;
+        first.roles = ROLES.to_vec();
+        let mut chosen = first.clone();
+        chosen.id = "compatible/chosen".into();
+        state().listed.insert(P::Compatible, vec![first, chosen]);
+        choose(other, WorkModelRole::Lead, Some("compatible/chosen")).unwrap();
+        for role in [WorkModelRole::Page, WorkModelRole::Light] {
+            let entry = effective(&state(), other, role).unwrap();
+            assert_eq!(entry.id, "compatible/chosen");
+        }
+        choose(other, WorkModelRole::Lead, None).unwrap();
         // All test secret operations use the injected memory vault.
         vault()
             .store(P::OpenAi, LeadSecret::new("test-key".into()).unwrap())
