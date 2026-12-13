@@ -225,6 +225,7 @@ How it works: when Right Lane starts, it serves a small local endpoint on
 Work's custom endpoint in Settings → AI, unless you already set your own. Work
 treats it like Ollama or LM Studio. Each model call runs `claude -p` or
 `codex exec` once, with their own tools, MCP servers and sessions turned off,
+and for Claude your hooks and CLAUDE.md too,
 and turns the answer back into text and tool calls for Work.
 
 Models appear in the picker under "Claude subscription" (Claude Fable, Opus,
