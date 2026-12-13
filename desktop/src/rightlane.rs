@@ -59,6 +59,11 @@ fn start_bridge() {
                 if set.is_ok() { "ok" } else { "failed" }
             ));
         }
+        // Until its models are listed, Work asks for a key instead.
+        if ours {
+            let provider = zephium_core::work::model::WorkModelProvider::Compatible;
+            let _ = zephium_app::work_models::more_models(provider).await;
+        }
     });
 }
 

@@ -13,7 +13,7 @@ use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, AsyncWriteExt as _, Buf
 use tokio::process::Command;
 use tokio::sync::Mutex;
 
-use crate::chat::{Failure, Reply, Turn, Usage};
+use crate::chat::{Call, Failure, Reply, Turn, Usage};
 
 /// Model ids Work sees start with these, so the bridge knows which app runs them.
 pub(crate) const CLAUDE_PREFIX: &str = "claude-plan/";
@@ -36,6 +36,9 @@ const LIST_TTL: Duration = Duration::from_secs(5 * 60);
 const STATUS_TIMEOUT: Duration = Duration::from_secs(20);
 /// How long one model call may run before it is stopped.
 pub(crate) const CALL_TIMEOUT: Duration = Duration::from_secs(15 * 60);
+/// Claude Code takes the answer through a tool of its own.
+const CLAUDE_ANSWER: &str = "\nGive that object by calling StructuredOutput exactly once, \
+     with every tool you want in its \"tool_calls\". The listed tools cannot be called directly.\n";
 const MAX_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
 /// Variables that would bill a call to an API account instead of the plan.
 const API_KEY_VARIABLES: [&str; 6] = [
@@ -142,7 +145,10 @@ impl Agents {
                 }));
             }
         }
-        *listed = Some((Instant::now(), models.clone()));
+        // An empty list is asked again, so signing in later is noticed.
+        if !models.is_empty() {
+            *listed = Some((Instant::now(), models.clone()));
+        }
         models
     }
 
@@ -246,7 +252,9 @@ impl Agents {
         scratch: &Path,
     ) -> Result<Reply, Failure> {
         let system = scratch.join("system.md");
-        std::fs::write(&system, turn.system_prompt()).map_err(|_| Failure::Failed)?;
+        let mut prompt = turn.system_prompt();
+        prompt.push_str(CLAUDE_ANSWER);
+        std::fs::write(&system, prompt).map_err(|_| Failure::Failed)?;
         let mut command = self.command(app);
         command
             .current_dir(scratch)
@@ -254,6 +262,8 @@ impl Agents {
             .args(["-p", "--verbose", "--no-session-persistence"])
             .args(["--input-format", "stream-json"])
             .args(["--output-format", "stream-json"])
+            // The person's hooks and CLAUDE.md are not for Work's calls.
+            .env("CLAUDE_CODE_SAFE_MODE", "1")
             // No built-in tools, MCP servers, skills or slash commands: the
             // only tools are the ones Work lists in the prompt.
             .args([
@@ -504,11 +514,61 @@ fn claude_reply(lines: &[String], turn: &Turn) -> Result<Reply, Failure> {
         cached: count("cache_read_input_tokens"),
         output: count("output_tokens"),
     };
+    if let Some((message, calls)) = claude_calls(lines, turn) {
+        return Ok(turn.reply_with(message, calls, usage));
+    }
     let reply = match result.get("structured_output").filter(|v| !v.is_null()) {
         Some(structured) => turn.reply(structured.clone(), usage),
         None => turn.reply_from_text(text, usage),
     };
     Ok(reply)
+}
+
+/// The calls in the first message that makes any. Claude Code reports only the
+/// last `StructuredOutput`, so calls split over several, or made directly, are lost.
+fn claude_calls(lines: &[String], turn: &Turn) -> Option<(String, Vec<Call>)> {
+    let mut first = None;
+    let mut message = String::new();
+    let mut calls: Vec<Call> = Vec::new();
+    for event in lines
+        .iter()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|event| event["type"] == "assistant")
+    {
+        let id = &event["message"]["id"];
+        if first.as_ref().is_some_and(|first| first != id) {
+            if !calls.is_empty() {
+                break;
+            }
+            message.clear();
+        }
+        first = Some(id.clone());
+        for block in event["message"]["content"].as_array().into_iter().flatten() {
+            if block["type"] != "tool_use" {
+                continue;
+            }
+            let input = &block["input"];
+            let found = if block["name"] == "StructuredOutput" {
+                if let Some(text) = input["message"].as_str().filter(|text| !text.is_empty()) {
+                    message = text.to_owned();
+                }
+                input["tool_calls"].as_array().cloned().unwrap_or_default()
+            } else {
+                // Some direct calls wrap their arguments the way the prompt asks.
+                let arguments = match &input["arguments"] {
+                    Value::String(raw) => json!(raw),
+                    _ => input.clone(),
+                };
+                vec![json!({"name": block["name"], "arguments": arguments})]
+            };
+            for call in found.iter().filter_map(|call| turn.call(call)) {
+                if !calls.contains(&call) {
+                    calls.push(call);
+                }
+            }
+        }
+    }
+    (!calls.is_empty()).then_some((message, calls))
 }
 
 fn codex_reply(lines: &[String], turn: &Turn) -> Result<Reply, Failure> {
@@ -681,6 +741,53 @@ mod tests {
         assert!(agents.route("claude-plan/a b").is_none());
         assert!(agents.route("claude-plan/").is_none());
         assert!(agents.route("gpt-4o").is_none());
+    }
+
+    #[test]
+    fn keeps_calls_claude_splits_or_makes_directly() {
+        let body = json!({
+            "model": "claude-plan/sonnet",
+            "messages": [{"role": "user", "content": "Go"}],
+            "tools": [
+                {"type": "function", "function": {"name": "create"}},
+                {"type": "function", "function": {"name": "finish"}},
+            ],
+        });
+        let (_, turn) = crate::chat::parse(body.to_string().as_bytes()).unwrap();
+        let said = |id: &str, name: &str, input: Value| {
+            json!({"type": "assistant", "message": {"id": id, "content": [
+                {"type": "tool_use", "name": name, "input": input},
+            ]}})
+            .to_string()
+        };
+        let one = json!({"message": "Here.", "tool_calls": [
+            {"name": "create", "arguments": "{\"kind\":\"plan\"}"},
+        ]});
+        let none = json!({"message": "", "tool_calls": []});
+        let result =
+            json!({"type": "result", "is_error": false, "structured_output": none}).to_string();
+        let lines = [
+            said("a", "StructuredOutput", one.clone()),
+            said("a", "finish", json!({"say": "Done"})),
+            said("a", "StructuredOutput", none),
+            // A retry after Claude Code refused the direct call repeats the work.
+            said("b", "StructuredOutput", one),
+            result,
+        ];
+        let reply = claude_reply(&lines, &turn).unwrap();
+        assert_eq!(reply.text, "Here.");
+        let calls: Vec<_> = reply
+            .calls
+            .iter()
+            .map(|call| (call.name.as_str(), call.arguments.as_str()))
+            .collect();
+        assert_eq!(
+            calls,
+            [
+                ("create", "{\"kind\":\"plan\"}"),
+                ("finish", "{\"say\":\"Done\"}")
+            ]
+        );
     }
 
     #[test]

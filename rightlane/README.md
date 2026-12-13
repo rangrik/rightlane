@@ -41,6 +41,7 @@ the account service and remove the two entry points that ignore that state.
 | --- | --- |
 | `desktop/src/account.rs` | `RIGHTLANE_NO_ACCOUNT` makes `install` return before the account service starts, so no account server or keychain entry is touched |
 | `desktop/src/lib.rs` | Drops the "Account…" item from the profile menu |
+| `frame/messages/en.json` | Two profile texts no longer mention an account |
 | `frame/src/features/settings/lib/settings-model.ts` | Hides the Account page from Settings and its search (`account: () => false`) |
 | `frame/src/features/settings/tests/settings-model.test.ts` | Expects Account to stay hidden |
 
@@ -53,6 +54,16 @@ To bring sign-in back, set `RIGHTLANE_NO_ACCOUNT` to `false` and revert the othe
 | `desktop/src/lib.rs` | `mod rightlane;` and `rightlane::install();` after `work_models::install(app);` |
 | `desktop/Cargo.toml` | Adds the `rightlane-bridge` dependency |
 | `Cargo.lock` | The `rightlane-bridge` entry. If a sync clashes here, run `cargo update -p rightlane-bridge` |
+| `crates/zephium-app/src/work_models.rs` | On a custom server, Automatic for pages and quick tasks follows the Work model; an empty model list is asked again |
+
+**Search in Work.** Google hides where its results lead, so Work searches
+DuckDuckGo when the person's engine is Google. The address bar is unchanged.
+Drop this once upstream reads Google's results again.
+
+| File | Change |
+| --- | --- |
+| `desktop/src/work_lead_run.rs` | `search_backend` swaps Google for DuckDuckGo |
+| `crates/zephium-agentic/src/provider_transport/browser_search.rs` | Asks DuckDuckGo for results without ads, which crowd out the first result |
 
 **Arc-style sidebar.** Kept sites (Essentials) sit at the top of the full-width
 column, under the address field, and the spaces are a row of marks at its foot
@@ -198,15 +209,15 @@ shows its first page (drawn by macOS's PDF renderer, kept in the media
 thumbnail cache); a Markdown or text file shows its first lines; anything else
 shows its type on a plate. Our two commands (`rightlane_work_tab_preview`,
 `rightlane_media_preview`) are routed beside the generated bindings, so
-`bindings.ts` never changes. Windows has no PDF picture and keeps the plate.
+`bindings.ts` never changes; list any new one in `COMMANDS` there. Windows has no PDF picture and keeps the plate.
 
 | File | Change |
 | --- | --- |
 | `crates/zephium-app/src/api.rs` | Adds `Command::RightlaneWorkTabPreview` |
 | `crates/zephium-app/src/shell/mod.rs` | Handles that command |
-| `crates/zephium-app/src/shell/tab_previews.rs` | `mod rightlane_work;` |
+| `crates/zephium-app/src/shell/tab_previews.rs` | `mod rightlane_work;`, and a page is captured when it finishes loading on macOS too, because Work hides it |
 | `desktop/src/media.rs` | `pub(crate) mod rightlane_previews;` |
-| `desktop/src/lib.rs` | Routes `rightlane_*` commands to our handler, the rest to the generated one |
+| `desktop/src/lib.rs` | Routes the two commands in `COMMANDS` to our handler, the rest to the generated one |
 | `desktop/Cargo.toml`, `Cargo.lock` | The `rightlane-previews` dependency |
 | `frame/src/features/work/lib/canvas-model.ts` | `rightlane?: { tab?; resource? }` on `CanvasItem` |
 | `frame/src/features/work/lib/project-environment.ts` | Sets it for tab and file cards |
@@ -225,6 +236,7 @@ How it works: when Right Lane starts, it serves a small local endpoint on
 Work's custom endpoint in Settings → AI, unless you already set your own. Work
 treats it like Ollama or LM Studio. Each model call runs `claude -p` or
 `codex exec` once, with their own tools, MCP servers and sessions turned off,
+and for Claude your hooks and CLAUDE.md too,
 and turns the answer back into text and tool calls for Work.
 
 Models appear in the picker under "Claude subscription" (Claude Fable, Opus,

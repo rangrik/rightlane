@@ -214,10 +214,9 @@ impl Shell {
 
     /// A tab that finished loading in front of the focused window is on
     /// screen, the one moment a view that only captures there can be taken.
+    /// Right Lane: on macOS too, since opening Work hides the page before its
+    /// card can ask for a picture.
     pub(super) fn capture_loaded_tab_preview(&mut self, tab: ItemId) {
-        if !CAPTURES_ONLY_ON_SCREEN {
-            return;
-        }
         let Some(window) = self
             .windows
             .focused()

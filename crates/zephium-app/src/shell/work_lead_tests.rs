@@ -1981,7 +1981,7 @@ async fn a_lead_search_reads_the_engines_results_then_the_page_it_picks() {
             assert!(request.session == crate::work_sites::SiteSession::Private);
             assert_eq!(
                 page.url.as_str(),
-                "https://duckduckgo.com/?q=rust+async+runtime&df=w"
+                "https://duckduckgo.com/?q=rust+async+runtime&df=w&k1=-1"
             );
             return outcome(
                 Some(WorkSearchPage::Results(vec![

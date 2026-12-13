@@ -8667,7 +8667,7 @@ pub fn run() {
             let generated = specta.invoke_handler();
             let rightlane = media::rightlane_previews::handler();
             move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
-                if invoke.message.command().starts_with("rightlane_") {
+                if media::rightlane_previews::COMMANDS.contains(&invoke.message.command()) {
                     rightlane(invoke)
                 } else {
                     generated(invoke)

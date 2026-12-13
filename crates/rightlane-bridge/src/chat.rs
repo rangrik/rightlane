@@ -393,34 +393,38 @@ impl Turn {
         }))
     }
 
+    /// Reads one call, if it names an offered tool with arguments Work can read.
+    pub(crate) fn call(&self, call: &Value) -> Option<Call> {
+        let name = call["name"].as_str()?;
+        if !self.calls_tools() || !self.tools.iter().any(|tool| tool.name == name) {
+            return None;
+        }
+        let arguments = match &call["arguments"] {
+            Value::String(raw) => serde_json::from_str::<Value>(raw).ok()?,
+            value => value.clone(),
+        };
+        arguments.is_object().then(|| Call {
+            name: name.to_owned(),
+            arguments: arguments.to_string(),
+        })
+    }
+
     /// Reads the app's structured answer; unknown tools are dropped.
     pub(crate) fn reply(&self, answer: Value, usage: Usage) -> Reply {
         let text = answer["message"].as_str().unwrap_or_default().to_owned();
-        let mut calls = Vec::new();
-        if self.calls_tools() {
-            for call in answer["tool_calls"].as_array().into_iter().flatten() {
-                let Some(name) = call["name"].as_str() else {
-                    continue;
-                };
-                if !self.tools.iter().any(|tool| tool.name == name) {
-                    continue;
-                }
-                let arguments = match &call["arguments"] {
-                    Value::String(raw) => match serde_json::from_str::<Value>(raw) {
-                        Ok(value @ Value::Object(_)) => value.to_string(),
-                        _ => continue,
-                    },
-                    value @ Value::Object(_) => value.to_string(),
-                    _ => continue,
-                };
-                calls.push(Call {
-                    name: name.to_owned(),
-                    arguments,
-                });
-                if self.one_tool {
-                    break;
-                }
-            }
+        let calls = answer["tool_calls"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|call| self.call(call))
+            .collect();
+        self.reply_with(text, calls, usage)
+    }
+
+    /// A reply with no more calls than Work takes at once.
+    pub(crate) fn reply_with(&self, text: String, mut calls: Vec<Call>, usage: Usage) -> Reply {
+        if self.one_tool {
+            calls.truncate(1);
         }
         Reply { text, calls, usage }
     }

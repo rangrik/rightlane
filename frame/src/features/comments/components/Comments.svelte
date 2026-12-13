@@ -57,7 +57,7 @@
       selecting = false;
       chosen.clear();
       void created.load();
-      void takeSelection(false);
+      firstRead = takeSelection(false);
     });
   });
 
@@ -82,12 +82,15 @@
   let unreadable = $state(false);
   let saving = $state(false);
   let field = $state<HTMLTextAreaElement | null>(null);
+  /** macOS drops the page's selection when focus leaves it, so every read
+   *  has to finish before the composer takes focus. */
+  let firstRead: Promise<void> = Promise.resolve();
 
   async function takeSelection(replace: boolean) {
     const reading = provider;
     const text = await reading.readSelection();
     if (reading !== provider) return;
-    unreadable = text === null && !!source && replace;
+    unreadable = text === null && !!source && replace && !quote;
     if (!text) return;
     if (!quote || replace) {
       quote = text;
@@ -99,8 +102,8 @@
     const reading = provider;
     const text = await reading.readSelection();
     if (reading !== provider) return;
-    if (!text) live = null;
-    else if (!quote) quote = text;
+    if (!text) return;
+    if (!quote) quote = text;
     else live = text === quote ? null : text;
   }
 
@@ -116,7 +119,9 @@
         if (disposed) unlisten();
         else stop = unlisten;
       });
-    void tick().then(() => field?.focus());
+    void tick()
+      .then(() => firstRead)
+      .then(() => field?.focus());
     return () => {
       disposed = true;
       stop?.();
@@ -360,7 +365,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="comments" onkeydown={listKey}>
+<div class="comments" onkeydown={listKey} onpointerenter={() => void peekSelection()}>
   {#if !source}
     <div class="comments-empty">
       <span><Icon icon={Comment01Icon} size={26} /></span>
