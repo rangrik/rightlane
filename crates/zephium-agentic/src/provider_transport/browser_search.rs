@@ -130,6 +130,11 @@ impl BrowserSearch {
         if let Some((key, value)) = fresh {
             url.query_pairs_mut().append_pair(key, value);
         }
+        // Right Lane: DuckDuckGo's own "no ads" setting. A few long ads fill
+        // the page read before the first result.
+        if self.engine == SearchEngine::DuckDuckGo {
+            url.query_pairs_mut().append_pair("k1", "-1");
+        }
         Some(url)
     }
 

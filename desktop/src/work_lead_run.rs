@@ -49,7 +49,12 @@ async fn search_backend(
     models: &WorkLeadModels,
 ) -> Result<Box<dyn zephium_core::work::search::WorkPublicSearchProvider>, WorkError> {
     let fallback = provider_search(profile, models).await?;
-    let (engine, template) = search_engine().await;
+    let (mut engine, template) = search_engine().await;
+    // Right Lane: Google's result links no longer say where they lead, so a
+    // run cannot read them. The address bar keeps the person's engine.
+    if engine == zephium_core::search::SearchEngine::Google {
+        engine = zephium_core::search::SearchEngine::DuckDuckGo;
+    }
     let Ok(browser) = zephium_agentic::BrowserSearch::try_new(engine, &template) else {
         return Ok(match fallback {
             Some((search, _)) => search,

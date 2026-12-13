@@ -56,6 +56,15 @@ To bring sign-in back, set `RIGHTLANE_NO_ACCOUNT` to `false` and revert the othe
 | `Cargo.lock` | The `rightlane-bridge` entry. If a sync clashes here, run `cargo update -p rightlane-bridge` |
 | `crates/zephium-app/src/work_models.rs` | On a custom server, Automatic for pages and quick tasks follows the Work model; an empty model list is asked again |
 
+**Search in Work.** Google hides where its results lead, so Work searches
+DuckDuckGo when the person's engine is Google. The address bar is unchanged.
+Drop this once upstream reads Google's results again.
+
+| File | Change |
+| --- | --- |
+| `desktop/src/work_lead_run.rs` | `search_backend` swaps Google for DuckDuckGo |
+| `crates/zephium-agentic/src/provider_transport/browser_search.rs` | Asks DuckDuckGo for results without ads, which crowd out the first result |
+
 **Arc-style sidebar.** Kept sites (Essentials) sit at the top of the full-width
 column, under the address field, and the spaces are a row of marks at its foot
 beside the profile button, with a "+" for a new space. Right-click the current

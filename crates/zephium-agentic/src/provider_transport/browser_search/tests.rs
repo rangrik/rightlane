@@ -131,7 +131,7 @@ async fn a_results_page_is_the_search_at_no_cost() {
     assert_eq!(page.engine, SearchEngine::DuckDuckGo);
     assert_eq!(
         page.url.as_str(),
-        "https://duckduckgo.com/?q=rust+async+runtime"
+        "https://duckduckgo.com/?q=rust+async+runtime&k1=-1"
     );
     let found = search
         .search_page(&scope, Some(results()), LIMITS)
@@ -260,7 +260,7 @@ fn freshness_becomes_each_engines_own_parameter() {
     );
     assert_eq!(
         url(SearchEngine::DuckDuckGo, "rust release (past day)"),
-        "https://duckduckgo.com/?q=rust+release&df=d"
+        "https://duckduckgo.com/?q=rust+release&df=d&k1=-1"
     );
     assert_eq!(
         url(SearchEngine::Bing, "rust release (past month)"),
