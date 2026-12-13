@@ -215,9 +215,9 @@ shows its type on a plate. Our two commands (`rightlane_work_tab_preview`,
 | --- | --- |
 | `crates/zephium-app/src/api.rs` | Adds `Command::RightlaneWorkTabPreview` |
 | `crates/zephium-app/src/shell/mod.rs` | Handles that command |
-| `crates/zephium-app/src/shell/tab_previews.rs` | `mod rightlane_work;` |
+| `crates/zephium-app/src/shell/tab_previews.rs` | `mod rightlane_work;`, and a page is captured when it finishes loading on macOS too, because Work hides it |
 | `desktop/src/media.rs` | `pub(crate) mod rightlane_previews;` |
-| `desktop/src/lib.rs` | Routes `rightlane_*` commands to our handler, the rest to the generated one |
+| `desktop/src/lib.rs` | Routes the two commands in `COMMANDS` to our handler, the rest to the generated one |
 | `desktop/Cargo.toml`, `Cargo.lock` | The `rightlane-previews` dependency |
 | `frame/src/features/work/lib/canvas-model.ts` | `rightlane?: { tab?; resource? }` on `CanvasItem` |
 | `frame/src/features/work/lib/project-environment.ts` | Sets it for tab and file cards |
