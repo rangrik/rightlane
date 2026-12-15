@@ -1,0 +1,21 @@
+diff a/frame/src/session/tools.svelte.ts b/frame/src/session/tools.svelte.ts	(rejected hunks)
+@@ -40,12 +47,14 @@ async function initialize(owner: number) {
+       if (tool === kind && browser.currentPage() === null) close();
+       else open(kind as ToolKind);
+     }
+-    if (payload === "browser.return" && queued) {
+-      const next = queued;
++    // This listener can run before the surface has applied the same return.
++    if (payload === "browser.return" && queued) show(queued.kind);
++    if (
++      ["browser.return-failed", "browser.work", "browser.extensions", "browser.source"].includes(
++        payload,
++      )
++    )
+       queued = null;
+-      open(next);
+-    }
+-    if (payload === "browser.return-failed") queued = null;
+     if (
+       [
+         "browser.settings",
