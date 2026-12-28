@@ -221,7 +221,18 @@ export function searchSettings(query: string) {
       description: section.description,
       target: null as string | null,
     }));
-  return [...destinations, ...preferences];
+  const links = matches(extensionLink.title() + " " + extensionLink.description())
+    ? [
+        {
+          id: `link:${extensionLink.id}`,
+          section: "browser" as const,
+          label: extensionLink.title,
+          description: extensionLink.description,
+          target: EXTENSIONS_TARGET as string | null,
+        },
+      ]
+    : [];
+  return [...destinations, ...links, ...preferences];
 }
 export function searchSections(query: string) {
   const words = query.trim().toLocaleLowerCase().split(/\s+/u);
